@@ -1,0 +1,24 @@
+/* BIBALE8 v2 additions */
+#leafMap{height:340px;border-radius:20px;z-index:1;background:var(--surface2)}
+#leafMap .leaflet-container{background:var(--surface2)}
+.wxRow{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.wxDay{min-width:96px;background:var(--surface2);border-radius:16px;padding:12px;text-align:center;flex:none}
+.wxDay b{font-variant-numeric:tabular-nums}
+.wxStrip{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 16px;margin-top:12px;flex-wrap:wrap}
+.toolGrid{display:grid;gap:14px}
+@media(min-width:820px){.toolGrid{grid-template-columns:1fr 1fr}}
+.diagOut{background:var(--surface2);border-radius:16px;padding:14px;margin-top:12px;white-space:pre-line}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-child{border-bottom:none}
+.kv b{font-variant-numeric:tabular-nums;text-align:right}
+.chipRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chipRow .chip.sel{background:var(--forest);color:#fff;border-color:var(--forest)}
+input[type=range]{width:100%;accent-color:var(--leaf)}
+#installBtn{display:none}
+.navyBadge{display:inline-block;background:var(--gold);color:#2B2110;font-weight:800;font-size:11px;border-radius:999px;padding:3px 10px}
+.labelSheet{display:none}
+@media print{
+  body>*{display:none!important}
+  .labelSheet{display:block!important;color:#000}
+  .tlabel{border:2px solid #174D35;border-radius:14px;padding:12px;margin:0 0 12px;page-break-inside:avoid;font-family:Inter,sans-serif}
+}

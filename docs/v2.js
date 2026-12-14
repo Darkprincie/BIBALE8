@@ -1,0 +1,607 @@
+/* =====================================================================
+   BIBALE8 v2 — advanced features layer
+   - Real weather (Open-Meteo) + rain-aware watering advice
+   - Real OSM map (Leaflet) with per-tree pins + GPS location
+   - Real QR codes (qrcode-generator) encoding BIBALE8:<tree-id>
+   - Care log per tree (watered / fed / pruned) + due-date scheduler
+   - Plant Doctor diagnostics, fertiliser & yield calculator
+   - Browser notifications for due care
+   - Photo compression, camera capture, GPS on new trees
+   - Backup export/import (JSON + CSV)
+   - Optional sync server account (BIBALE8 server in /server)
+   - PWA install prompt + service worker registration
+   Loaded after the core app script; hooks into its globals
+   (state, save, renderAll, show, openTree, SPECIES, toast...).
+   ===================================================================== */
+"use strict";
+(function () {
+  var EXKEY = "bibale8_v2extra";
+  var ex = { care: {}, coords: {}, sync: { url: "", email: "", token: "", rev: 0 }, place: null, notified: {} };
+  try { var raw = localStorage.getItem(EXKEY); if (raw) ex = Object.assign(ex, JSON.parse(raw)); } catch (e) {}
+  function saveEx() { try { localStorage.setItem(EXKEY, JSON.stringify(ex)); } catch (e) {} }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast2(m) { if (window.toast) toast(m); }
+  var pendingCoords = null;
+
+  /* In v1, `state` and `VIEWS` are classic-script globals. */
+  if (typeof VIEWS !== "undefined" && VIEWS.indexOf("tools") < 0) VIEWS.push("tools");
+
+  /* ---------------- Tools view ---------------- */
+  function buildToolsView() {
+    if ($("view-tools")) return;
+    var main = document.createElement("main");
+    main.className = "view"; main.id = "view-tools";
+    main.innerHTML =
+      '<div class="sectionHead"><div><div class="kicker">Advanced Tools</div><h2>Smart garden tools</h2></div>'
+      + '<div class="right"><button class="chip gold" id="installBtn" type="button">⬇ Install app</button></div></div>'
+
+      + '<section class="card"><div class="kicker">Live weather · Open-Meteo</div><h3 style="font-size:22px;margin:4px 0 6px">Weather & watering advice</h3>'
+      + '<p class="sub" id="wxPlace">Using saved village location. Use GPS for exact local weather.</p>'
+      + '<div class="fabRow"><button class="btn sm" id="wxBtn" type="button">🌦 Get my weather</button><button class="btn ghost sm" id="gpsBtn" type="button">📍 Use my GPS location</button></div>'
+      + '<div id="wxOut" style="margin-top:12px"><p class="sub">Tap “Get my weather” — needs internet once; advice is then saved on this device.</p></div>'
+      + '<div id="wxAdvice" class="diagOut" hidden></div></section>'
+
+      + '<section class="card mt"><div class="kicker">Garden map · OpenStreetMap</div><h3 style="font-size:22px;margin:4px 0 6px">Your trees on the real map</h3>'
+      + '<p class="sub">Pins are placed around your saved location. Register a tree with GPS (in My Garden) to pin it exactly. Tap a pin for its record.</p>'
+      + '<div id="leafMap" role="img" aria-label="Map of your garden trees"></div></section>'
+
+      + '<div class="toolGrid mt">'
+      + '<section class="card"><div class="kicker">Plant Doctor</div><h3 style="font-size:22px;margin:4px 0">Diagnose a problem</h3>'
+      + '<div class="field"><label for="dgSpecies">Species</label><select id="dgSpecies"></select></div>'
+      + '<div class="field"><label>What do you see? (tap all that apply)</label><div class="chipRow" id="dgSymptoms"></div></div>'
+      + '<div class="field"><label for="dgSev">How widespread? <span id="dgSevLabel">one branch</span></label><input id="dgSev" type="range" min="1" max="3" value="1"></div>'
+      + '<button class="btn mt" id="dgBtn" type="button" style="width:100%">Diagnose 🌿</button>'
+      + '<div id="dgOut" class="diagOut" hidden></div></section>'
+
+      + '<section class="card"><div class="kicker">Calculator</div><h3 style="font-size:22px;margin:4px 0">Feed & harvest planner</h3>'
+      + '<div class="field"><label for="calcSpecies">Species</label><select id="calcSpecies"></select></div>'
+      + '<div class="formRow"><div class="field"><label for="calcAge">Tree age (months)</label><input id="calcAge" type="number" min="0" value="24"></div>'
+      + '<div class="field"><label for="calcCount">No. of trees</label><input id="calcCount" type="number" min="1" value="1"></div></div>'
+      + '<div id="calcOut" style="margin-top:10px"></div></section>'
+      + '</div>'
+
+      + '<section class="card mt"><div class="kicker">Care schedule engine</div><h3 style="font-size:22px;margin:4px 0 6px">Due next, per tree</h3>'
+      + '<p class="sub">Computed from your care log and each species’ guide. Log care from any tree’s page (Watered / Fed / Pruned).</p>'
+      + '<div id="dueList"></div>'
+      + '<div class="fabRow mt"><button class="btn ghost sm" id="notifBtn" type="button">🔔 Enable care reminders</button><span class="small" id="notifState"></span></div></section>'
+
+      + '<section class="card mt"><div class="kicker">Backup & sync</div><h3 style="font-size:22px;margin:4px 0 6px">Your data, under your control</h3>'
+      + '<div class="fabRow"><button class="btn ghost sm" id="expJsonBtn" type="button">⬇ Export all data (JSON)</button>'
+      + '<label class="btn ghost sm" for="impFile" style="cursor:pointer">⬆ Import backup</label><input id="impFile" type="file" accept="application/json" class="hidden">'
+      + '<button class="btn ghost sm" id="expCsvBtn" type="button">⬇ Harvests (CSV)</button>'
+      + '<button class="btn ghost sm" id="printLabelsBtn" type="button">🏷 Print tree labels</button></div>'
+      + '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'
+      + '<p class="sub"><b>Sync server (optional, real multi-device):</b> run the included BIBALE8 server (<code>node server/server.js</code>), then create an account here. Your garden then syncs between phone, desktop and browser.</p>'
+      + '<div class="field"><label for="syncUrl">Server URL</label><input id="syncUrl" placeholder="https://your-server.example or http://localhost:8787"></div>'
+      + '<div class="formRow"><div class="field"><label for="syncEmail">Email</label><input id="syncEmail" type="email" placeholder="you@example.com"></div>'
+      + '<div class="field"><label for="syncPass">Password</label><input id="syncPass" type="password"></div></div>'
+      + '<div class="fabRow mt"><button class="btn sm" id="syncRegisterBtn" type="button">Create sync account</button>'
+      + '<button class="btn ghost sm" id="syncLoginBtn" type="button">Sign in</button>'
+      + '<button class="btn leaf sm" id="syncNowBtn" type="button">⇅ Sync now</button></div>'
+      + '<p class="small mt" id="syncStatus"></p></section>';
+    var footer = document.querySelector("footer");
+    footer.parentNode.insertBefore(main, footer);
+
+    var navBtn = document.createElement("button");
+    navBtn.type = "button"; navBtn.dataset.view = "tools";
+    navBtn.innerHTML = '<span class="ic">🧰</span>Tools';
+    navBtn.addEventListener("click", function () { show("tools"); setTimeout(initMap, 60); });
+    $("bottomNav").appendChild(navBtn);
+
+    /* home weather strip */
+    var strip = document.createElement("div");
+    strip.className = "wxStrip"; strip.id = "wxStrip";
+    strip.innerHTML = '<span style="font-size:20px">🌦</span><div style="min-width:0;flex:1"><b>Local weather</b><div class="sub" id="wxStripText">Tap Care → Tools for forecast & watering advice.</div></div><button class="chip" type="button" id="wxStripBtn">Open Tools</button>';
+    var hero = document.querySelector(".hero");
+    if (hero) hero.parentNode.insertBefore(strip, hero.nextSibling);
+    strip.querySelector("#wxStripBtn").addEventListener("click", function () { show("tools"); });
+
+    wireTools();
+    renderDue();
+    if (ex.place) renderWeather(ex.place);
+  }
+
+  var YIELD = { "Mango": 45, "Orange": 30, "Lemon": 25, "Avocado": 35, "Banana": 20, "Papaya": 30, "Guava": 25, "Pineapple": 2, "Jackfruit": 80, "Passion Fruit": 12 };
+  var SYMPTOMS = [
+    { k: "yellow", label: "Yellow leaves" }, { k: "spots", label: "Spots on leaves" },
+    { k: "wilt", label: "Wilting" }, { k: "holes", label: "Holes in leaves" },
+    { k: "sticky", label: "Sticky leaves / ants" }, { k: "drop", label: "Fruit dropping" },
+    { k: "flies", label: "Flies on fruit" }, { k: "slow", label: "Slow growth" }
+  ];
+  var chosenSymptoms = {};
+  function wireTools() {
+    var spOpts = Object.keys(SPECIES).map(function (s) { return '<option>' + s + '</option>'; }).join("");
+    $("dgSpecies").innerHTML = spOpts; $("calcSpecies").innerHTML = spOpts;
+    $("dgSymptoms").innerHTML = SYMPTOMS.map(function (s) {
+      return '<button type="button" class="chip" data-sym="' + s.k + '">' + s.label + '</button>';
+    }).join("");
+    $("dgSymptoms").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-sym]"); if (!b) return;
+      var k = b.dataset.sym; chosenSymptoms[k] = !chosenSymptoms[k];
+      b.classList.toggle("sel", !!chosenSymptoms[k]);
+    });
+    $("dgSev").addEventListener("input", function () {
+      $("dgSevLabel").textContent = ["", "one branch", "half the tree", "whole tree"][+this.value] || "";
+    });
+    $("dgBtn").addEventListener("click", diagnose);
+    $("calcSpecies").addEventListener("change", calc);
+    $("calcAge").addEventListener("input", calc);
+    $("calcCount").addEventListener("input", calc);
+    calc();
+    $("wxBtn").addEventListener("click", function () {
+      var p = ex.place || defaultPlace();
+      fetchWeather(p.lat, p.lng, p.label);
+    });
+    $("gpsBtn").addEventListener("click", function () { gps(function (lat, lng) { fetchWeather(lat, lng, "Your GPS location"); }); });
+    $("notifBtn").addEventListener("click", enableNotifications);
+    $("expJsonBtn").addEventListener("click", exportJSON);
+    $("expCsvBtn").addEventListener("click", exportCSV);
+    $("impFile").addEventListener("change", importJSON);
+    $("printLabelsBtn").addEventListener("click", printLabels);
+    $("syncRegisterBtn").addEventListener("click", function () { syncAuth(false); });
+    $("syncLoginBtn").addEventListener("click", function () { syncAuth(true); });
+    $("syncNowBtn").addEventListener("click", syncNow);
+    if (ex.sync.url) $("syncUrl").value = ex.sync.url;
+    if (ex.sync.email) $("syncEmail").value = ex.sync.email;
+    syncStatus(ex.sync.token ? "Signed in — tap “Sync now”." : "Not signed in to a sync server yet.");
+    updateNotifLabel();
+  }
+  function defaultPlace() { return ex.place || { lat: -0.42, lng: 36.95, label: "Green Valley (default)" }; }
+  function syncStatus(t) { var el = $("syncStatus"); if (el) el.textContent = t; }
+
+  /* ---------------- GPS ---------------- */
+  function gps(cb) {
+    function done(lat, lng) { ex.place = { lat: lat, lng: lng, label: "Saved location" }; saveEx(); cb(lat, lng); }
+    if (window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Geolocation) {
+      Capacitor.Plugins.Geolocation.getCurrentPosition({ enableHighAccuracy: true }).then(function (p) {
+        done(p.coords.latitude, p.coords.longitude);
+      }).catch(function () { fallback(); });
+      return;
+    }
+    if (!navigator.geolocation) { toast2("GPS is not available on this device — using saved village location."); var p0 = defaultPlace(); cb(p0.lat, p0.lng); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      done(pos.coords.latitude, pos.coords.longitude);
+    }, function () { fallback(); }, { enableHighAccuracy: true, timeout: 12000 });
+    function fallback() { toast2("Could not get GPS — using your saved village location."); var p = defaultPlace(); cb(p.lat, p.lng); }
+  }
+
+  /* ---------------- Weather (Open-Meteo, free & no key) ---------------- */
+  var WMO = { 0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 80: "Showers", 81: "Showers", 82: "Violent showers", 95: "Thunderstorm" };
+  function fetchWeather(lat, lng, label) {
+    var out = $("wxOut"); if (out) out.innerHTML = '<p class="sub">Fetching live forecast…</p>';
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lng
+      + "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code&timezone=auto&forecast_days=7";
+    fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.daily) throw new Error("bad forecast");
+      var place = { lat: lat, lng: lng, label: label, daily: j.daily, fetchedAt: Date.now() };
+      ex.place = place; saveEx();
+      renderWeather(place);
+      initMap();
+    }).catch(function () {
+      if (ex.place && ex.place.daily) { renderWeather(ex.place); toast2("Offline — showing saved forecast."); }
+      else if (out) out.innerHTML = '<p class="sub">Could not fetch weather (needs internet once). Water deeply early morning meanwhile, more on hot dry days.</p>';
+    });
+  }
+  function renderWeather(p) {
+    if (!p.daily) return;
+    var placeEl = $("wxPlace"); if (placeEl) placeEl.textContent = "📍 " + (p.label || "Saved location") + " · " + p.lat.toFixed(3) + ", " + p.lng.toFixed(3) + (p.fetchedAt ? " · updated " + new Date(p.fetchedAt).toLocaleTimeString() : "");
+    var d = p.daily, html = '<div class="wxRow">';
+    var rain24 = (d.precipitation_sum[0] || 0) + (d.precipitation_sum[1] || 0);
+    for (var i = 0; i < Math.min(5, d.time.length); i++) {
+      var day = new Date(d.time[i] + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" });
+      html += '<div class="wxDay"><div class="sub">' + day + '</div><div style="font-size:22px">' + (WMO[d.weather_code[i]] ? "🌧" : "☀️") + '</div><b>' + Math.round(d.temperature_2m_max[i]) + '° / ' + Math.round(d.temperature_2m_min[i]) + '°</b><div class="sub">💧 ' + (+d.precipitation_sum[i]).toFixed(1) + ' mm<br>' + (WMO[d.weather_code[i]] || "") + '</div></div>';
+    }
+    html += "</div>";
+    var out = $("wxOut"); if (out) out.innerHTML = html;
+    var advice;
+    if (rain24 >= 15) advice = "🌧 Rain coming (" + rain24.toFixed(0) + " mm in 48 h): skip watering today — soil will refill. Check drainage around young trees so roots don't sit in water, and hold off fertiliser until after the rain.";
+    else if (rain24 >= 5) advice = "🌦 Light rain expected (" + rain24.toFixed(0) + " mm / 48 h): water young trees lightly this morning only if soil is dry 5 cm down; established trees can wait.";
+    else if (d.temperature_2m_max[0] >= 32) advice = "🥵 Hot (max " + Math.round(d.temperature_2m_max[0]) + "°C) and dry: water deeply early morning, mulch now if you haven't — mulch can save half your water. Young trees may need water every 2 days this week.";
+    else advice = "☀️ Dry week ahead: water young trees deeply 2× this week (10–15 L each), established trees once deeply. Morning watering wastes least to sun and wind.";
+    var adv = $("wxAdvice"); if (adv) { adv.hidden = false; adv.textContent = advice; }
+    var strip = $("wxStripText");
+    if (strip) strip.textContent = "Today " + Math.round(d.temperature_2m_max[0]) + "°/" + Math.round(d.temperature_2m_min[0]) + "°C · rain " + (+d.precipitation_sum[0]).toFixed(1) + " mm · " + (WMO[d.weather_code[0]] || "");
+  }
+
+  /* ---------------- Real map (Leaflet + OpenStreetMap) ---------------- */
+  var map = null, markers = [];
+  function treeCoords(t) {
+    if (ex.coords[t.id]) return ex.coords[t.id];
+    var p = defaultPlace(), h = 0, i;
+    for (i = 0; i < t.id.length; i++) h = (h * 31 + t.id.charCodeAt(i)) >>> 0;
+    var dx = ((h % 1000) / 1000 - 0.5) * 0.012, dy = (((h >> 3) % 1000) / 1000 - 0.5) * 0.012;
+    return [p.lat + dy, p.lng + dx];
+  }
+  function initMap() {
+    var el = $("leafMap"); if (!el || typeof L === "undefined") return;
+    var p = defaultPlace();
+    if (!map) {
+      map = L.map("leafMap", { scrollWheelZoom: false }).setView([p.lat, p.lng], 15);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, attribution: "© OpenStreetMap contributors"
+      }).addTo(map);
+    }
+    markers.forEach(function (m) { map.removeLayer(m); }); markers = [];
+    var bounds = [];
+    (window.state ? state.trees : []).forEach(function (t) {
+      var c = treeCoords(t); bounds.push(c);
+      var icon = L.divIcon({
+        className: "", html: '<div style="background:#174D35;color:#fff;border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.3)">' + esc(t.species.slice(0, 1)) + "</div>",
+        iconSize: [30, 30], iconAnchor: [15, 15]
+      });
+      var mk = L.marker(c, { icon: icon }).addTo(map)
+        .bindPopup("<b>" + esc(t.name) + "</b><br>" + esc(t.species) + " · " + esc(t.status) + "<br><small>" + esc(t.id) + "</small>");
+      mk.on("click", function () { if (window.openTree) openTree(t.id); });
+      markers.push(mk);
+    });
+    if (bounds.length) { try { map.fitBounds(bounds, { padding: [36, 36] }); } catch (e) {} }
+    setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 120);
+  }
+
+  /* ---------------- Plant Doctor ---------------- */
+  function diagnose() {
+    var species = $("dgSpecies").value, sev = +$("dgSev").value;
+    var keys = Object.keys(chosenSymptoms).filter(function (k) { return chosenSymptoms[k]; });
+    var out = $("dgOut"); out.hidden = false;
+    if (!keys.length) { out.textContent = "Tap at least one symptom above first — e.g. “Yellow leaves”."; return; }
+    var lines = ["Likely causes for " + species + ":"], actions = [];
+    if (keys.indexOf("yellow") >= 0) { lines.push("• Overwatering / waterlogged roots, or hunger (needs compost/feed)."); actions.push("Check soil 15 cm down: soggy = stop watering & fix drainage; dry = feed with compost at the drip line."); }
+    if (keys.indexOf("wilt") >= 0) { lines.push("• Root stress: too dry, or roots rotting from too much water."); actions.push("Dig-check moisture. Dry → deep morning water. Soggy → improve drainage, reduce frequency."); }
+    if (keys.indexOf("spots") >= 0) { lines.push("• Fungal leaf spot, favoured by wet leaves & poor airflow."); actions.push("Remove badly spotted leaves (not compost), prune for airflow, water at the base in the morning."); }
+    if (keys.indexOf("holes") >= 0) { lines.push("• Chewing insects (caterpillars/beetles)."); actions.push("Hand-pick at dusk, spray neem/soap solution on leaf undersides; encourage birds with a perch."); }
+    if (keys.indexOf("sticky") >= 0) { lines.push("• Aphids/mealybug farming ants — sticky honeydew is their trail."); actions.push("Blast off with water, control ants at the trunk, wipe soft scale off young stems."); }
+    if (keys.indexOf("drop") >= 0) { lines.push("• Fruit drop: irregular watering, wind, or natural thinning."); actions.push("Water steadily while fruiting (don't let it dry then flood); thin overcrowded fruit."); }
+    if (keys.indexOf("flies") >= 0) { lines.push("• Fruit fly — they sting ripening fruit."); actions.push("Hang fruit-fly traps now, pick up fallen fruit daily, harvest ripe fruit promptly."); }
+    if (keys.indexOf("slow") >= 0) { lines.push("• Hunger or root competition (grass/weeds stealing water)."); actions.push("Compost ring-feed at the drip line, keep a 1 m weed-free circle, mulch 5–8 cm."); }
+    if (sev === 3) actions.push("⚠️ Whole-tree problem: act this week and show a BIBALE8 field officer a photo of the leaves.");
+    else if (sev === 2) actions.push("Act this week; re-check in 7 days and log what changed in the tree's care log.");
+    var sp = SPECIES[species];
+    out.textContent = lines.join("\n") + "\n\nDo this:\n" + actions.map(function (a, i) { return (i + 1) + ". " + a; }).join("\n") + (sp ? "\n\nSpecies note: " + sp.note : "");
+  }
+
+  /* ---------------- Calculator ---------------- */
+  function calc() {
+    var el = $("calcOut"); if (!el) return;
+    var s = $("calcSpecies").value, age = Math.max(0, +$("calcAge").value || 0), n = Math.max(1, +$("calcCount").value || 1);
+    var sp = SPECIES[s] || {}, matureKg = YIELD[s] || 20;
+    var compostPerTree = age < 12 ? 4 : (age < 36 ? 8 : 12);
+    var waterPerTree = age < 12 ? 10 : (age < 36 ? 20 : 35);
+    var yrsToFruit = sp.first ? Math.max(0, Math.round((sp.first - age) / 12 * 10) / 10) : null;
+    var rind = age >= (sp.first || 999) ? " · already fruiting age ✓" : "";
+    var expKg = age >= (sp.first || 999) ? Math.round(matureKg * 0.7 * n) : 0;
+    el.innerHTML =
+      '<div class="kv"><span>Compost / manure per tree per rainy season</span><b>' + compostPerTree + ' kg</b></div>'
+      + '<div class="kv"><span>For your ' + n + ' tree(s)</span><b>' + (compostPerTree * n) + ' kg</b></div>'
+      + '<div class="kv"><span>Deep watering per tree when dry</span><b>~' + waterPerTree + ' L</b></div>'
+      + '<div class="kv"><span>Watering rhythm (guide)</span><b>every ~' + (sp.water || 7) + ' days, more in heat</b></div>'
+      + '<div class="kv"><span>First fruit</span><b>' + (yrsToFruit === null ? "—" : (yrsToFruit === 0 ? "now" : "in ~" + yrsToFruit + " yr")) + rind + '</b></div>'
+      + '<div class="kv"><span>Expected harvest at maturity</span><b>~' + matureKg + ' kg / tree / yr</b></div>'
+      + '<div class="kv"><span>At fruiting age, your ' + n + ' tree(s) ≈</span><b>' + expKg + ' kg/yr · $' + (expKg * (sp.price || 1.5)).toFixed(0) + ' value</b></div>'
+      + '<p class="small">Guide figures, not guarantees — local variety, rain and soil decide. Record real harvests in My Garden to beat the estimate.</p>';
+  }
+
+  /* ---------------- Care log + scheduler ---------------- */
+  function lastCare(tid, type) {
+    var list = (ex.care[tid] || []).filter(function (e) { return e.type === type; });
+    return list.length ? list[list.length - 1].date : null;
+  }
+  function plantedOf(t) { return t.planted; }
+  function nextDue(t) {
+    var sp = SPECIES[t.species] || {};
+    function due(type, intervalDays) {
+      var last = lastCare(t.id, type) || plantedOf(t);
+      var d = new Date(last + "T12:00:00"); d.setDate(d.getDate() + intervalDays);
+      return { type: type, date: d.toISOString().slice(0, 10) };
+    }
+    var items = [
+      due("Watered", Math.max(2, sp.water || 7)),
+      due("Fed", 90),
+      due("Pruned", 180)
+    ];
+    items.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    return items[0];
+  }
+  function daysUntil(iso) {
+    var a = new Date(iso + "T12:00:00"), b = new Date(); b.setHours(12, 0, 0, 0);
+    return Math.round((a - b) / 86400000);
+  }
+  function renderDue() {
+    var el = $("dueList"); if (!el || typeof state === "undefined") return;
+    if (!state.trees.length) { el.innerHTML = '<p class="sub">Register a tree in My Garden and its care schedule appears here.</p>'; return; }
+    el.innerHTML = state.trees.map(function (t) {
+      var n = nextDue(t), d = daysUntil(n.date);
+      var when = d < 0 ? "Overdue by " + (-d) + "d" : (d === 0 ? "Due today" : (d === 1 ? "Tomorrow" : "In " + d + " days"));
+      var urgent = d <= 0;
+      return '<div class="kv"><span><b>' + esc(t.name) + "</b> — " + n.type.toLowerCase() + "</span><b style='color:" + (urgent ? "var(--gold)" : "inherit") + "'>" + when + " · " + n.date + "</b></div>";
+    }).join("");
+  }
+  function logCare(treeId, type) {
+    (ex.care[treeId] = ex.care[treeId] || []).push({ type: type, date: new Date().toISOString().slice(0, 10) });
+    saveEx(); renderDue();
+    var t = state.trees.find(function (x) { return x.id === treeId; });
+    if (t && type === "Watered") { t.water = 100; t.health = Math.min(100, (t.health || 80) + 2); if (window.save) save(); if (window.renderAll) { renderAll(); } }
+    toast2(type + " logged ✓ " + (t ? t.name : ""));
+    if (window.openTree) { openTree(treeId); }
+  }
+  /* hook into the tree-detail sheet: add care-log buttons + inject events */
+  var sheetObs = new MutationObserver(function () {
+    var sheet = $("sheet"); if (!sheet || !sheet.querySelector("#qrCanvas")) return;
+    if (sheet.querySelector("#careLogBtns")) return;
+    var canvas = sheet.querySelector("#qrCanvas");
+    var idEl = Array.prototype.slice.call(sheet.querySelectorAll(".kicker")).map(function (e) { return e.textContent; }).join(" ");
+    var t = (window.state || state).trees.find(function (x) { return idEl.indexOf(x.id) >= 0; });
+    if (!t) return;
+    drawRealQR(canvas, "BIBALE8:" + t.id + " · " + t.species);
+    var wrap = document.createElement("div");
+    wrap.id = "careLogBtns";
+    var events = (ex.care[t.id] || []).slice().reverse().slice(0, 5);
+    wrap.innerHTML = '<h4 style="margin:16px 0 0;font-family:Fraunces,serif">Care log</h4>'
+      + '<div class="fabRow mt"><button type="button" class="btn leaf sm" data-care="Watered">💧 Watered today</button>'
+      + '<button type="button" class="btn ghost sm" data-care="Fed">🌿 Fed / composted</button>'
+      + '<button type="button" class="btn ghost sm" data-care="Pruned">✂️ Pruned</button></div>'
+      + (events.length ? '<ul class="timeline">' + events.map(function (ev) { return '<li class="done"><span class="dot">✓</span><div><b style="font-size:14px">' + esc(ev.type) + "</b> <span class='sub'>" + esc(ev.date) + "</span></div></li>"; }).join("") + "</ul>" : '<p class="small">No care logged yet — tap a button after you care for this tree and its schedule stays honest.</p>');
+    sheet.insertBefore(wrap, sheet.querySelector("div[style*='text-align:center']") || null);
+    wrap.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-care]"); if (!b) return;
+      logCare(t.id, b.dataset.care);
+    });
+    /* GPS capture on add-tree sheet */
+    var file = sheet.querySelector("#tPhoto");
+    if (file && !file.dataset.cap) {
+      file.dataset.cap = "1"; file.setAttribute("capture", "environment");
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "chip"; btn.style.marginTop = "10px";
+      btn.textContent = "📍 Pin this tree to my GPS location";
+      btn.addEventListener("click", function () {
+        gps(function (lat, lng) { pendingCoords = [lat, lng]; ex.coords["__pending"] = [lat, lng]; saveEx(); btn.textContent = "✓ GPS pinned — register the tree"; });
+      });
+      var form = sheet.querySelector("#treeForm");
+      if (form) form.appendChild(btn);
+    }
+  });
+
+  /* ---------------- Real QR ---------------- */
+  function drawRealQR(canvas, text) {
+    if (typeof qrcode === "undefined") return; /* v1 pattern remains as offline fallback */
+    try {
+      var qr = qrcode(0, "M"); qr.addData(text); qr.make();
+      var n = qr.getModuleCount(), cell = canvas.width / n, ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "#14402a";
+      for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (qr.isDark(y, x)) ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell), Math.ceil(cell), Math.ceil(cell));
+    } catch (e) { /* fallback pattern stays */ }
+  }
+
+  /* ---------------- Photo compression (capture phase, replaces v1 raw read) ---------------- */
+  document.addEventListener("change", function (e) {
+    if (!e.target || e.target.id !== "tPhoto" || !e.target.files || !e.target.files[0]) return;
+    e.stopPropagation(); e.preventDefault();
+    var file = e.target.files[0], url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var max = 1024, scale = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement("canvas");
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      var data = c.toDataURL("image/jpeg", 0.82);
+      try { window.pickedPhoto = data; } catch (err) {}
+      /* v1 reads its own global; assign via eval-free trick: set on window scope var */
+      try { (function () { pickedPhoto = data; })(); } catch (err) {}
+      var prev = $("tPreview"); if (prev) { prev.src = data; prev.classList.remove("hidden"); }
+      URL.revokeObjectURL(url);
+      toast2("Photo added 📷 (compressed for low-data sync)");
+    };
+    img.src = url;
+  }, true);
+
+  /* GPS-pin the tree just registered (v1 handler runs first) */
+  document.addEventListener("submit", function (e) {
+    if (!e.target || e.target.id !== "treeForm") return;
+    setTimeout(function () {
+      var pc = ex.coords.__pending || pendingCoords;
+      if (pc && window.state && state.trees[0]) {
+        ex.coords[state.trees[0].id] = pc; delete ex.coords.__pending; pendingCoords = null;
+        saveEx(); if (window.save) save();
+      }
+    }, 30);
+  });
+
+  /* ---------------- Notifications ---------------- */
+  function updateNotifLabel() {
+    var el = $("notifState"); if (!el) return;
+    if (!("Notification" in window)) { el.textContent = "Notifications not supported here — due list in Tools still works."; return; }
+    el.textContent = Notification.permission === "granted" ? "Reminders on ✓ (checked while app is open)" : (Notification.permission === "denied" ? "Blocked in browser settings." : "Not enabled yet.");
+  }
+  function enableNotifications() {
+    if (!("Notification" in window)) { toast2("Notifications aren't supported on this device/browser."); return; }
+    Notification.requestPermission().then(function (p) {
+      updateNotifLabel();
+      toast2(p === "granted" ? "Care reminders on 🔔" : "Permission: " + p);
+      if (p === "granted") checkReminders(true);
+    });
+  }
+  function checkReminders(force) {
+    if (!("Notification" in window) || Notification.permission !== "granted" || typeof state === "undefined") return;
+    var today = new Date().toISOString().slice(0, 10);
+    state.trees.forEach(function (t) {
+      var n = nextDue(t), key = t.id + ":" + n.type + ":" + n.date;
+      if (daysUntil(n.date) <= 0 && !ex.notified[key]) {
+        ex.notified[key] = today; saveEx();
+        try { new Notification("BIBALE8 care due 🌱", { body: t.name + " — " + n.type.toLowerCase() + " (was due " + n.date + ")", icon: "icons/icon-192.png" }); } catch (e) {}
+      }
+    });
+  }
+  setInterval(function () { checkReminders(false); }, 60000);
+
+  /* ---------------- Backup / export / import / labels ---------------- */
+  function download(name, content, type) {
+    var blob = content instanceof Blob ? content : new Blob([content], { type: type || "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+  }
+  function exportJSON() {
+    download("bibale8-backup-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ app: "BIBALE8", exportedAt: new Date().toISOString(), state: state, extra: ex }, null, 2));
+    toast2("Backup downloaded ⬇");
+  }
+  function exportCSV() {
+    var rows = [["tree", "species", "date", "kg", "use", "est_value"]];
+    (state.harvests || []).forEach(function (h) {
+      var sp = SPECIES[h.species] || {};
+      rows.push([h.tree, h.species, h.date, h.kg, h.use, ((+h.kg) * (sp.price || 1.5)).toFixed(2)]);
+    });
+    download("bibale8-harvests.csv", rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(","); }).join("\n"), "text/csv");
+    toast2("Harvest CSV downloaded ⬇");
+  }
+  function importJSON(e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var j = JSON.parse(String(r.result));
+        var incoming = j.state || j;
+        if (!incoming.trees) throw new Error("No BIBALE8 garden data in that file.");
+        /* replace, but keep a safety copy of the current garden first */
+        try { localStorage.setItem("bibale8_v2_preimport", JSON.stringify(state)); } catch (err) {}
+        Object.keys(state).forEach(function (k) { delete state[k]; });
+        Object.assign(state, incoming);
+        if (j.extra) { ex = Object.assign(ex, j.extra); saveEx(); }
+        if (window.save) save(); if (window.renderAll) renderAll(); renderDue(); initMap();
+        toast2("Backup restored ✓ Previous garden kept as a safety copy.");
+      } catch (err) { toast2("Import failed: " + err.message); }
+    };
+    r.readAsText(f);
+  }
+  function printLabels() {
+    var old = document.querySelector(".labelSheet"); if (old) old.remove();
+    var div = document.createElement("div"); div.className = "labelSheet";
+    div.innerHTML = "<h1>BIBALE8 tree labels</h1>" + state.trees.map(function (t) {
+      return '<div class="tlabel"><b style="font-size:20px">' + esc(t.name) + "</b><br>" + esc(t.species) + " · " + esc(t.id) + "<br>Planted " + (t.planted || "") + ' · <span class="qrslot" data-id="' + esc(t.id) + '"></span></div>';
+    }).join("");
+    document.body.appendChild(div);
+    div.querySelectorAll(".qrslot").forEach(function (slot) {
+      var t = state.trees.find(function (x) { return x.id === slot.dataset.id; });
+      var c = document.createElement("canvas"); c.width = 140; c.height = 140;
+      slot.appendChild(c); drawRealQR(c, "BIBALE8:" + t.id + " · " + t.species);
+    });
+    toast2("Labels ready — use your browser/desktop Print (Ctrl/Cmd+P).");
+    setTimeout(function () { try { window.print(); } catch (e) {} }, 350);
+  }
+
+  /* ---------------- Sync server client ---------------- */
+  function serverBase() {
+    var v = ($("syncUrl") && $("syncUrl").value || "").trim().replace(/\/$/, "");
+    if (v) return v;
+    if (/^https?:$/.test(location.protocol)) return location.origin;
+    return "http://localhost:8787";
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = { "Content-Type": "application/json" };
+    if (ex.sync.token) headers.Authorization = "Bearer " + ex.sync.token;
+    return fetch(serverBase() + path, Object.assign({ headers: headers }, opts)).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.error || ("Server " + r.status));
+        return j;
+      });
+    });
+  }
+  function syncAuth(isLogin) {
+    var email = $("syncEmail").value.trim(), pass = $("syncPass").value;
+    if (!email || pass.length < 6) { syncStatus("Enter an email and a password of at least 6 characters."); return; }
+    ex.sync.url = serverBase(); ex.sync.email = email; saveEx();
+    api(isLogin ? "/api/login" : "/api/register", {
+      method: "POST",
+      body: JSON.stringify({ email: email, password: pass, name: (window.state && state.user.name) || "BIBALE8 gardener", household: (window.state && state.user.household) || "", village: (window.state && state.user.village) || "", phone: "" })
+    }).then(function (j) {
+      ex.sync.token = j.token; saveEx();
+      syncStatus("✓ Signed in as " + email + ". Tap Sync now.");
+      toast2("Sync account ready ✓");
+      syncNow();
+    }).catch(function (e) { syncStatus("Sign-in failed: " + e.message + " — is the server running at " + serverBase() + "?"); });
+  }
+  function syncNow() {
+    if (!ex.sync.token) { syncStatus("Sign in first (create a sync account above)."); return; }
+    syncStatus("Syncing…");
+    api("/api/sync").then(function (remote) {
+      var localDoc = { trees: state.trees, harvests: state.harvests, posts: state.posts, tasks: state.tasks, announcements: state.announcements, user: state.user };
+      var hasRemote = remote && remote.doc && remote.rev > 0;
+      if (hasRemote && remote.rev !== (ex.sync.rev || 0)) {
+        /* server moved since we last synced: union-merge so nothing is lost, then push merged-back */
+        function unionById(remoteArr, localArr, keyFn) {
+          var seen = {}, out = [];
+          (remoteArr || []).forEach(function (x) { seen[keyFn(x)] = 1; out.push(x); });
+          (localArr || []).forEach(function (x) { if (!seen[keyFn(x)]) out.push(x); });
+          return out;
+        }
+        state.trees = unionById(remote.doc.trees, localDoc.trees, function (x) { return x.id; });
+        state.harvests = unionById(remote.doc.harvests, localDoc.harvests, function (x) { return x.tree + "|" + x.date + "|" + x.kg; });
+        state.posts = unionById(remote.doc.posts, localDoc.posts, function (x) { return x.who + "|" + x.date + "|" + x.text; });
+        state.tasks = unionById(remote.doc.tasks, localDoc.tasks, function (x) { return x.id || (x.title + "|" + x.when); });
+        state.announcements = unionById(remote.doc.announcements, localDoc.announcements, function (x) { return x.title + "|" + x.date; });
+        state.user = remote.doc.user || state.user;
+        if (window.save) save(); if (window.renderAll) renderAll(); renderDue();
+        localDoc = { trees: state.trees, harvests: state.harvests, posts: state.posts, tasks: state.tasks, announcements: state.announcements, user: state.user };
+        syncStatus("Pulled newer server garden ✓ — now pushing merged copy…");
+      }
+      return api("/api/sync", { method: "PUT", body: JSON.stringify({ rev: ex.sync.rev || 0, doc: localDoc }) });
+    }).then(function (j) {
+      ex.sync.rev = j.rev; saveEx();
+      syncStatus("✓ Synced · server revision " + j.rev + " · " + new Date().toLocaleTimeString());
+      toast2("Synced with server ✓");
+    }).catch(function (e) { syncStatus("Sync failed: " + e.message); });
+  }
+  /* pull admin announcements whenever the app boots (if signed in) */
+  function pullAnnouncements() {
+    if (!ex.sync.token) return;
+    api("/api/announcements").then(function (j) {
+      if (j && j.announcements && j.announcements.length && window.state) {
+        var added = 0;
+        j.announcements.forEach(function (a) {
+          if (!state.announcements.some(function (b) { return b.title === a.title && b.date === a.date; })) { state.announcements.unshift(a); added++; }
+        });
+        if (added) { save(); if (window.renderAll) renderAll(); }
+      }
+    }).catch(function () {});
+  }
+
+  /* ---------------- PWA install + SW ---------------- */
+  var deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); deferredPrompt = e;
+    var b = $("installBtn"); if (b) b.style.display = "";
+  });
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.id === "installBtn" && deferredPrompt) {
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () { deferredPrompt = null; var b = $("installBtn"); if (b) b.style.display = "none"; });
+    }
+  });
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
+
+  /* ---------------- Boot ---------------- */
+  function boot() {
+    var sheet = $("sheet");
+    if (sheet) sheetObs.observe(sheet, { childList: true, subtree: true });
+    buildToolsView();
+    pullAnnouncements();
+    checkReminders(false);
+    /* keep due list + map fresh after core renders */
+    var origRender = window.renderAll;
+    if (typeof origRender === "function") {
+      window.renderAll = function () { origRender(); renderDue(); if (map) initMap(); };
+    }
+    var hash = (location.hash || "").replace("#", "");
+    if (window.show) {
+      var origShow = window.show;
+      window.show = function (id) { origShow(id); if (id === "tools") setTimeout(initMap, 80); };
+    }
+    if (hash === "tools" && window.show) show("tools");
+    if (window.show) { /* re-apply current view so Tools button state is right */ show(hash && VIEWS.indexOf(hash) >= 0 ? hash : "home"); }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
