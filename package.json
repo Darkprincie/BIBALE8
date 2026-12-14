@@ -1,0 +1,22 @@
+{
+  "name": "bibale8",
+  "version": "2.0.0",
+  "description": "BIBALE8 — Plant Once, Harvest Forever. Fruit-tree garden app (PWA + Android + Desktop + Server).",
+  "private": true,
+  "scripts": {
+    "serve": "node server/server.js",
+    "test:server": "node server/test-api.js",
+    "build:app": "python3 scripts/build-app.py",
+    "cap:sync": "npx cap sync",
+    "cap:android": "npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/geolocation": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/ios": "^6.2.0"
+  }
+}

@@ -1,0 +1,127 @@
+# BIBALE8 release builds — produces downloadable installers for every platform.
+# Push a tag like v2.0.0 (or run manually) and GitHub builds:
+#   Android APK (debug-signed, installable) · Windows Setup.exe + zip ·
+#   Linux AppImage + .deb · macOS .dmg (unsigned) · iOS unsigned .ipa (sideload needs signing)
+name: Build BIBALE8 apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  web-sanity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Test the sync server API
+        run: node server/test-api.js
+
+  android:
+    runs-on: ubuntu-latest
+    needs: web-sanity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Install Capacitor dependencies
+        run: npm install
+      - name: Add Android platform
+        run: npx cap add android
+      - name: BIBALE8 icons + GPS permissions + version
+        run: |
+          pip install --break-system-packages pillow
+          python3 scripts/prepare-android.py
+      - name: Sync web app
+        run: npx cap sync android
+      - name: Build debug APK (installable anywhere)
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIBALE8-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  desktop-linux:
+    runs-on: ubuntu-latest
+    needs: web-sanity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build Linux AppImage + deb
+        working-directory: desktop
+        run: |
+          npm install
+          npx electron-builder --linux AppImage deb --x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIBALE8-Linux
+          path: dist-electron/*
+
+  desktop-windows:
+    runs-on: windows-latest
+    needs: web-sanity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build Windows Setup.exe + zip
+        working-directory: desktop
+        run: |
+          npm install
+          npx electron-builder --win zip nsis --x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIBALE8-Windows
+          path: dist-electron/*
+
+  desktop-macos:
+    runs-on: macos-latest
+    needs: web-sanity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build macOS dmg + zip (unsigned — right-click → Open first launch)
+        working-directory: desktop
+        run: |
+          npm install
+          npx electron-builder --mac dmg zip --x64 --arm64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIBALE8-macOS
+          path: dist-electron/*
+
+  ios-unsigned:
+    # Produces an UNSIGNED .ipa. Installing on a real iPhone needs your own
+    # Apple signing (free personal team in Xcode, or a paid developer cert).
+    # For most households the PWA (Safari → Add to Home Screen) is the way.
+    runs-on: macos-latest
+    needs: web-sanity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Install Capacitor + iOS platform
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+      - name: Build unsigned IPA
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath build build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r BIBALE8-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIBALE8-iOS-unsigned
+          path: ios/App/BIBALE8-unsigned.ipa

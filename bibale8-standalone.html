@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#174D35">
+<title>BIBALE8 — Plant Once, Harvest Forever</title>
+<style>[hidden]{display:none!important}</style>
+</head><body>
+<title>BIBALE8</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: mobile-first garden app shell, desktop expands grids; bottom pill nav like reference */
+:root{
+  --forest:#174D35; --leaf:#75A95B; --gold:#DDAE51; --cream:#F5F1E5;
+  --bg:#F5F1E5; --surface:#FFFEF8; --surface2:#E9EFE0; --ink:#17251D; --muted:#67766B;
+  --line:#DCE2CE; --accent:#174D35; --accent-ink:#FFFFFF; --gold-soft:#F7E8C8;
+  --bar:#174D35; --shadow:0 10px 30px rgba(23,77,53,.12);
+  --radius:24px; color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0C2418; --surface:#143425; --surface2:#1B4330; --ink:#F2EFDE; --muted:#AEC3B0;
+  --line:#2A5540; --accent:#75A95B; --accent-ink:#0C2418; --gold-soft:#3D351D; --bar:#0F3020;
+  --shadow:0 10px 30px rgba(0,0,0,.35); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0C2418; --surface:#143425; --surface2:#1B4330; --ink:#F2EFDE; --muted:#AEC3B0;
+  --line:#2A5540; --accent:#75A95B; --accent-ink:#0C2418; --gold-soft:#3D351D; --bar:#0F3020;
+  --shadow:0 10px 30px rgba(0,0,0,.35); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.5;margin:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--bg)}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.08;text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:8px}
+.wrap{max-width:1120px;margin:0 auto;padding-bottom:118px}
+/* Splash */
+#splash{position:fixed;inset:0;z-index:100;background:linear-gradient(180deg,#2E6B4A 0%,#174D35 55%,#0E3524 100%);color:#fff;display:flex;flex-direction:column;overflow:hidden}
+#splash[hidden]{display:none!important}
+#splash .scene{flex:1;position:relative;min-height:0}
+#splash svg.hills{position:absolute;inset:0;width:100%;height:100%}
+#splash .splashText{padding:20px max(22px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(22px,env(safe-area-inset-left,0px))}
+#splash h1{font-size:clamp(38px,9vw,64px);font-weight:800;letter-spacing:.01em;text-transform:uppercase;color:#fff}
+#splash p{color:#DDEBCB;max-width:34ch;margin:10px 0 20px}
+.brandRow{display:flex;align-items:center;gap:10px}
+.logoMark{width:44px;height:44px;border-radius:14px;background:var(--gold);display:grid;place-items:center;font-family:Fraunces,serif;font-weight:800;color:#174D35;font-size:20px;flex:none}
+.ctaBig{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:999px;padding:7px 8px 7px 20px;width:100%;font-weight:700;text-align:left}
+.ctaBig .go{margin-left:auto;width:46px;height:46px;border-radius:50%;background:#7BC96F;color:#0E3524;display:grid;place-items:center;font-size:20px;flex:none}
+/* Header */
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--bg);padding:14px 0 10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--forest);color:#fff;display:grid;place-items:center;font-weight:800;flex:none;border:2px solid var(--gold)}
+.hello{min-width:0}
+.hello b{display:block;font-size:16px}
+.hello span{color:var(--muted);font-size:12.5px}
+.topActions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px}
+.chip.active{background:var(--forest);color:#fff;border-color:var(--forest)}
+.chip.gold{background:var(--gold);border-color:var(--gold);color:#2B2110}
+.syncDot{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.syncDot i{width:9px;height:9px;border-radius:50%;background:#4CAF50;display:inline-block}
+.syncDot.off i{background:var(--gold)}
+/* Generic */
+.grid{display:grid;gap:14px}
+.cards2{grid-template-columns:repeat(2,1fr)}
+@media(min-width:760px){.cards2{grid-template-columns:repeat(4,1fr)}.cards3{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:760px){.split{grid-template-columns:1.5fr 1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);min-width:0}
+.card.flat{box-shadow:none}
+.kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.bigNum{font-family:Fraunces,serif;font-size:40px;font-weight:800;line-height:1;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:999px;padding:12px 20px;font-weight:700;background:var(--forest);color:#fff}
+.btn.leaf{background:var(--leaf);color:#10261A}
+.btn.gold{background:var(--gold);color:#2B2110}
+.btn.ghost{background:var(--surface2);color:var(--ink)}
+.btn:active{transform:scale(.98)}
+.btn.sm{padding:8px 14px;font-size:13px}
+.sectionHead{display:flex;align-items:end;gap:12px;margin:26px 0 12px;flex-wrap:wrap}
+.sectionHead h2{font-size:28px}
+.sectionHead .right{margin-left:auto}
+.view{display:none}
+.view.on{display:block}
+/* Hero dashboard */
+.hero{border-radius:32px;overflow:hidden;background:linear-gradient(135deg,var(--forest),#2E6B4A 60%,var(--leaf));color:#fff;padding:22px;position:relative}
+.hero h2{font-size:clamp(30px,6vw,44px);color:#fff;max-width:14ch}
+.hero p{color:#E3EFCE;max-width:46ch}
+.heroStats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.heroStats .hs{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:12px}
+.heroStats .hs b{font-family:Fraunces,serif;font-size:26px;display:block}
+.heroStats .hs span{font-size:11.5px;color:#DDEBCB}
+.taskRow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.taskRow:last-child{border-bottom:none}
+.check{width:28px;height:28px;border-radius:50%;border:2px solid var(--leaf);background:transparent;flex:none;display:grid;place-items:center;color:#fff;font-size:15px;margin-top:2px}
+.check.done{background:var(--leaf)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--gold-soft);color:var(--ink)}
+.tag.green{background:var(--surface2)}
+/* Garden */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.toolbar input,.toolbar select{flex:1;min-width:140px;background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:11px 16px}
+.treeGrid{display:grid;gap:14px}
+@media(min-width:620px){.treeGrid{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:980px){.treeGrid{grid-template-columns:repeat(3,1fr)}}
+.treeCard{overflow:hidden;padding:0}
+.treeCover{height:150px;position:relative;display:flex;align-items:flex-end;padding:14px;color:#fff}
+.treeCover .spName{font-family:Fraunces,serif;font-size:26px;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.treeCover .status{position:absolute;top:12px;right:12px;background:rgba(255,255,255,.92);color:#174D35;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px}
+.treeCover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.treeBody{padding:14px 16px 16px}
+.progress{height:10px;border-radius:99px;background:var(--surface2);overflow:hidden;margin:8px 0 4px}
+.progress i{display:block;height:100%;background:var(--leaf);border-radius:99px}
+.metaRow{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+/* Lists / learn / community */
+.learnCard{display:flex;flex-direction:column;gap:8px}
+.learnCard .thumb{height:110px;border-radius:18px;display:flex;align-items:flex-end;padding:12px;color:#fff;font-family:Fraunces,serif;font-size:20px;font-weight:800}
+details{border-top:1px solid var(--line);padding-top:10px}
+details summary{cursor:pointer;font-weight:700}
+details ol{margin:8px 0 4px;padding-left:20px;color:var(--muted)}
+.post .who{display:flex;gap:10px;align-items:center}
+.post .who .avatar{width:36px;height:36px;font-size:13px}
+.badgeRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+/* Map */
+.mapBox{border-radius:var(--radius);overflow:hidden;border:1px solid var(--line)}
+.mapBox svg{display:block;width:100%;height:auto}
+.pin{cursor:pointer}
+/* Tables */
+.tblWrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:520px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+/* Forms & modal */
+.overlay{position:fixed;inset:0;background:rgba(10,30,20,.55);z-index:90;display:none;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+.sheet{background:var(--surface);color:var(--ink);width:100%;max-width:560px;max-height:92%;overflow-y:auto;border-radius:28px 28px 0 0;padding:22px;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+@media(min-width:700px){.overlay{align-items:center;padding:20px}.sheet{border-radius:28px}}
+.sheet h3{font-size:26px;margin-bottom:4px}
+.field{margin-top:14px}
+.field label{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:14px;padding:12px 14px}
+.formRow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){.formRow{grid-template-columns:1fr}}
+.speciesPick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.speciesPick button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:16px;padding:12px 6px;font-weight:700;font-size:13px}
+.speciesPick button.sel{background:var(--forest);color:#fff;border-color:var(--forest)}
+.timeline{margin:14px 0 0;padding:0;list-style:none}
+.timeline li{display:flex;gap:12px;position:relative;padding-bottom:18px}
+.timeline li::before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--line)}
+.timeline li:last-child::before{display:none}
+.timeline .dot{width:28px;height:28px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;flex:none;z-index:1;font-size:13px}
+.timeline li.done .dot{background:var(--leaf);color:#fff}
+#qrCanvas{border:10px solid #fff;border-radius:12px;box-shadow:var(--shadow);max-width:100%}
+/* Bottom nav */
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:55;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.navInner{max-width:560px;margin:0 auto;background:var(--bar);color:#fff;border-radius:999px;display:flex;padding:8px;gap:2px;box-shadow:0 14px 34px rgba(10,30,20,.35)}
+.navInner button{flex:1;background:none;border:none;color:#CBE0BE;border-radius:999px;padding:9px 2px;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.navInner button .ic{font-size:18px;line-height:1}
+.navInner button.on{background:#fff;color:#174D35}
+@media(min-width:900px){.navInner{max-width:640px}.navInner button{font-size:12.5px}}
+/* Toast */
+#toast{position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--forest);color:#fff;padding:13px 20px;border-radius:999px;font-weight:700;z-index:120;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+.chatBox{background:var(--surface2);border-radius:18px;padding:14px;margin-top:12px}
+.chatBox .ans{white-space:pre-line}
+.barChart{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block;vertical-align:-1px;margin-right:5px}
+.announce{background:var(--gold-soft);border:1px solid var(--gold)}
+.small{font-size:12.5px;color:var(--muted)}
+.mt{margin-top:14px}
+.fabRow{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+
+<!-- SPLASH -->
+<div id="splash" role="dialog" aria-label="Welcome to BIBALE8">
+  <div class="scene" aria-hidden="true">
+    <svg class="hills" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid slice">
+      <rect width="400" height="520" fill="#7FAE7A"/>
+      <circle cx="330" cy="70" r="90" fill="#DDAE51" opacity=".85"/>
+      <path d="M0 210 Q110 130 220 205 T400 190 V520 H0Z" fill="#3E7A4E"/>
+      <path d="M0 300 Q130 220 250 295 T400 280 V520 H0Z" fill="#2B633F"/>
+      <path d="M0 390 Q150 310 280 385 T400 370 V520 H0Z" fill="#174D35"/>
+      <path d="M185 520 Q210 400 240 300" stroke="#D8C49A" stroke-width="14" fill="none" stroke-linecap="round"/>
+      <g fill="#0E3524"><circle cx="80" cy="330" r="22"/><circle cx="140" cy="360" r="16"/><circle cx="300" cy="340" r="20"/><circle cx="350" cy="400" r="15"/></g>
+      <g fill="#75A95B"><circle cx="80" cy="330" r="22"/><circle cx="300" cy="340" r="20"/></g>
+    </svg>
+    <div style="position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:22px;right:22px" class="brandRow">
+      <div class="logoMark">B8</div>
+      <div><b style="font-size:18px">BIBALE8</b><br><span style="font-size:12px;color:#DDEBCB">Plant Once, Harvest Forever</span></div>
+    </div>
+  </div>
+  <div class="splashText">
+    <h1>Your garden.<br>Smarter.<br>Growth.</h1>
+    <p>Register your fruit trees, get care reminders, track every harvest, and see your household's impact grow.</p>
+    <button class="ctaBig" id="enterBtn" type="button">Get started <span class="go">→</span></button>
+    <p class="small" style="color:#AEC9A2;margin:12px 2px 0">Works offline · Low data · Made for Android &amp; web</p>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- HEADER -->
+  <header class="top">
+    <div class="avatar" id="avatarEl">A</div>
+    <div class="hello"><b id="greetName">Hello, Mr.Jones 👋</b><span id="greetSub">Welcome back · Your garden is thriving</span></div>
+    <div class="topActions">
+      <span class="syncDot" id="syncDot"><i></i><span id="syncText">Saved on this device</span></span>
+      <button class="chip" id="roleBtn" type="button">👩‍🌾 Household</button>
+      <button class="chip gold" id="loginBtn" type="button">Sign in</button>
+    </div>
+  </header>
+
+  <!-- HOME -->
+  <main class="view on" id="view-home">
+    <section class="hero">
+      <span class="tag" style="background:var(--gold);color:#2B2110">🌱 Season · Rainy season care</span>
+      <h2 style="margin-top:10px">Plant once,<br>harvest forever.</h2>
+      <p>Water deeply in the early morning, mulch around young trees, and watch for fruit-fly traps before fruits ripen.</p>
+      <div class="heroStats">
+        <div class="hs"><b id="statPlanted">0</b><span>Total trees planted</span></div>
+        <div class="hs"><b id="statGrowing">0</b><span>Currently growing</span></div>
+        <div class="hs"><b id="statFruiting">0</b><span>Fruit-producing</span></div>
+      </div>
+    </section>
+
+    <div class="sectionHead"><div><div class="kicker">Today in your garden</div><h2>Upcoming care</h2></div>
+      <div class="right"><button class="btn ghost sm" type="button" data-go="care">All care →</button></div></div>
+    <section class="card" id="todayTasks" aria-live="polite"></section>
+
+    <div class="sectionHead"><div><div class="kicker">From BIBALE8</div><h2>Recent updates</h2></div></div>
+    <div class="grid cards2" id="announcements"></div>
+
+    <div class="sectionHead"><div><div class="kicker">At a glance</div><h2>Your garden health</h2></div>
+      <div class="right"><button class="btn ghost sm" type="button" data-go="impact">My Impact →</button></div></div>
+    <div class="grid cards2" id="healthTiles"></div>
+
+    <div class="sectionHead"><h2>Garden map</h2><div class="right"><span class="small">Tap a pin to open a tree</span></div></div>
+    <div class="mapBox" id="gardenMap" role="img" aria-label="Stylised map of your garden with tree locations"></div>
+  </main>
+
+  <!-- GARDEN -->
+  <main class="view" id="view-garden">
+    <div class="sectionHead"><div><div class="kicker">My Garden</div><h2 id="gardenCount">My trees</h2></div>
+      <div class="right fabRow"><button class="btn gold sm" type="button" id="addHarvestTop">＋ Record harvest</button><button class="btn sm" type="button" id="addTreeBtn">＋ Register a tree</button></div></div>
+    <p class="sub">Each tree gets a unique BIBALE8 ID and QR code. Add photos from your phone — they are saved on this device and sync when you are back online.</p>
+    <div class="toolbar">
+      <input id="searchTree" type="search" placeholder="Search trees… e.g. mango" aria-label="Search trees">
+      <select id="filterStatus" aria-label="Filter by status"><option value="">All statuses</option><option>Growing</option><option>Fruiting</option><option>Young</option><option>Struggling</option></select>
+    </div>
+    <div class="treeGrid" id="treeGrid"></div>
+    <p id="noTrees" class="card hidden" style="text-align:center">No trees match yet. <button class="btn leaf sm" type="button" id="addTreeBtn2">Register your first tree</button></p>
+  </main>
+
+  <!-- CARE -->
+  <main class="view" id="view-care">
+    <div class="sectionHead"><div><div class="kicker">Plant Care Assistant</div><h2>Care reminders</h2></div></div>
+    <div class="grid cards2" style="grid-template-columns:1fr">
+      <section class="card"><h3 style="font-size:22px">Today's tasks</h3><div id="careTasks"></div></section>
+    </div>
+    <div class="grid cards2 cards3 mt">
+      <section class="card learnCard"><div class="thumb" style="background:linear-gradient(135deg,#2E7BC9,#174D35)">💧 Watering</div><p class="sub">Deep watering 2× a week for young trees (10–15 L), early morning. Less often, but deeper, once established. Mulch keeps moisture in.</p></section>
+      <section class="card learnCard"><div class="thumb" style="background:linear-gradient(135deg,#8A6A2F,#DDAE51)">🌿 Fertilising</div><p class="sub">Compost or manure at planting and each rainy season. Ring-feed around the drip line, never against the trunk. Fruiting trees: feed before flowering.</p></section>
+      <section class="card learnCard"><div class="thumb" style="background:linear-gradient(135deg,#5B4A8A,#174D35)">✂️ Pruning</div><p class="sub">Remove dead, crossing and suckering branches in the dry season with clean, sharp tools. Seal large cuts. Prune mango after harvest.</p></section>
+    </div>
+
+    <div class="sectionHead"><h2>Ask the assistant</h2></div>
+    <section class="card">
+      <p class="sub">Type a question about a pest, disease or species — e.g. <i>“fruit fly on mango”</i>, <i>“yellow leaves avocado”</i>, <i>“when does orange fruit?”</i>. This demo assistant answers from the BIBALE8 care guide on your device.</p>
+      <form id="askForm" class="toolbar" style="margin-bottom:0">
+        <input id="askInput" placeholder="Ask about care…" aria-label="Ask the care assistant">
+        <button class="btn" type="submit">Ask 🌱</button>
+      </form>
+      <div class="chatBox" id="askAnswer" hidden><b>BIBALE8 Assistant</b><p class="ans" id="askText" style="margin:6px 0 0"></p></div>
+      <div class="badgeRow">
+        <button class="chip askChip" type="button">fruit fly mango</button>
+        <button class="chip askChip" type="button">yellow leaves</button>
+        <button class="chip askChip" type="button">banana spacing</button>
+        <button class="chip askChip" type="button">prune orange</button>
+      </div>
+    </section>
+
+    <div class="sectionHead"><h2>Seasonal advice &amp; pests</h2></div>
+    <div class="grid cards2 cards3" id="pestCards"></div>
+  </main>
+
+  <!-- LEARN -->
+  <main class="view" id="view-learn">
+    <div class="sectionHead"><div><div class="kicker">Learn &amp; Grow</div><h2>Guides &amp; tutorials</h2></div></div>
+    <div class="grid cards2 cards3" id="learnGrid"></div>
+    <div class="sectionHead"><h2>Before you plant</h2></div>
+    <section class="card">
+      <h3 style="font-size:22px">Soil preparation in 5 steps</h3>
+      <ol style="color:var(--muted);padding-left:20px;margin:10px 0 0">
+        <li>Clear a 1 m × 1 m circle and dig a 60 cm hole two weeks before planting.</li>
+        <li>Mix topsoil with compost or well-rotted manure (about 1 bucket per hole).</li>
+        <li>Test drainage: fill the hole with water — it should drain within an hour.</li>
+        <li>Refill with the mix, leave a shallow basin to hold water, and mulch thickly.</li>
+        <li>Plant at the same depth as the nursery bag, water deeply, and stake if windy.</li>
+      </ol>
+    </section>
+  </main>
+
+  <!-- COMMUNITY -->
+  <main class="view" id="view-community">
+    <div class="sectionHead"><div><div class="kicker">Community</div><h2>Growing together</h2></div>
+      <div class="right"><button class="btn sm" type="button" id="newPostBtn">＋ Share an update</button></div></div>
+    <div class="grid cards2 cards3" id="projectCards"></div>
+    <div class="sectionHead"><h2>Community feed</h2></div>
+    <div class="grid" id="postFeed" style="grid-template-columns:1fr"></div>
+  </main>
+
+  <!-- IMPACT -->
+  <main class="view" id="view-impact">
+    <div class="sectionHead"><div><div class="kicker">My Impact</div><h2>Your household impact</h2></div></div>
+    <div class="grid cards2" id="impactTiles"></div>
+    <div class="grid mt" style="grid-template-columns:1fr">
+      <section class="card">
+        <div class="kicker">Harvest</div><h3 style="font-size:22px;margin:4px 0 8px">Harvest by month (kg)</h3>
+        <div id="harvestChart" role="img" aria-label="Bar chart of kilograms harvested per month"></div>
+        <div class="legend"><span><i style="background:var(--leaf)"></i>Kilograms harvested per month (labelled on each bar; full records in the table below)</span></div>
+      </section>
+      <section class="card" id="harvestTableCard">
+        <h3 style="font-size:22px">Harvest records</h3>
+        <div class="tblWrap mt"><table><thead><tr><th>Tree</th><th>Date</th><th>kg</th><th>Use</th><th>Saved ≈</th></tr></thead><tbody id="harvestRows"></tbody></table></div>
+        <p class="small mt">Savings estimate = kg × local market price for that fruit. Replace prices with your village market prices for a household-accurate figure.</p>
+      </section>
+      <section class="card announce"><div class="kicker">Community-wide</div><h3 style="font-size:22px;margin:6px 0">🏆 Village milestone</h3><p style="margin:0">184 households · 1,246 trees registered · 78% surviving · 312 fruit-producing. Every registered tree counts toward the 2,000-tree village goal.</p></section>
+    </div>
+  </main>
+
+  <!-- ADMIN -->
+  <main class="view" id="view-admin">
+    <div class="sectionHead"><div><div class="kicker">Administrator</div><h2>BIBALE8 dashboard</h2></div>
+      <div class="right"><span class="tag green" id="adminRoleTag">Admin view</span></div></div>
+    <div class="grid cards2" id="adminTiles"></div>
+    <section class="card mt"><h3 style="font-size:22px">Registered households &amp; gardens</h3>
+      <div class="tblWrap mt"><table><thead><tr><th>Household</th><th>Village</th><th>Trees</th><th>Fruiting</th><th>Last activity</th></tr></thead><tbody id="adminUsers"></tbody></table></div>
+    </section>
+    <div class="grid split mt">
+      <section class="card"><h3 style="font-size:22px">Publish announcement</h3>
+        <form id="announceForm">
+          <div class="field"><label for="annTitle">Title</label><input id="annTitle" required placeholder="e.g. Free seedling distribution Saturday"></div>
+          <div class="field"><label for="annBody">Message</label><textarea id="annBody" rows="3" required placeholder="What should households know?"></textarea></div>
+          <button class="btn gold mt" type="submit">Publish to Home &amp; Community</button>
+        </form>
+      </section>
+      <section class="card"><h3 style="font-size:22px">Project progress</h3><div id="projectProgress"></div></section>
+    </div>
+  </main>
+
+  <footer style="text-align:center;margin-top:36px" class="small">BIBALE8 — Plant Once, Harvest Forever 🌱<br>Example data on this device · Your entries save offline and sync later.</footer>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom" aria-label="Primary">
+  <div class="navInner" id="bottomNav">
+    <button type="button" data-view="home" class="on"><span class="ic">🏠</span>Home</button>
+    <button type="button" data-view="garden"><span class="ic">🌳</span>My Garden</button>
+    <button type="button" data-view="care"><span class="ic">💧</span>Care</button>
+    <button type="button" data-view="learn"><span class="ic">📚</span>Learn</button>
+    <button type="button" data-view="community"><span class="ic">🤝</span>Community</button>
+  </div>
+</nav>
+
+<!-- MODALS -->
+<div class="overlay" id="overlay"><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ---------- Species guide (the BIBALE8 care knowledge base) ---------- */
+var SPECIES = {
+  "Mango":{grad:"linear-gradient(135deg,#E8912D,#C75B21)",price:1.8,water:7,first:36,feed:"Compost each rainy season; feed before flowering.",note:"Full sun, 8–10 m spacing. Prune after harvest."},
+  "Orange":{grad:"linear-gradient(135deg,#F2994A,#D35400)",price:1.5,water:5,first:30,feed:"Balanced feed at flowering and fruit set.",note:"Water deeply while fruiting. Watch for citrus black spot."},
+  "Lemon":{grad:"linear-gradient(135deg,#E3C33F,#B7950B)",price:2.2,water:5,first:24,feed:"Feed 3× a year, small doses.",note:"Loves sun and sharp drainage. Prune lightly in spring."},
+  "Avocado":{grad:"linear-gradient(135deg,#4E7A3A,#174D35)",price:3.0,water:6,first:48,feed:"Compost mulch yearly; avoid heavy nitrogen.",note:"Hates waterlogged roots. Yellow leaves often = overwatering."},
+  "Banana":{grad:"linear-gradient(135deg,#9BC53D,#4E7A3A)",price:0.9,water:3,first:12,feed:"Heavy feeder — compost monthly around the mat.",note:"3 m spacing. Cut old stems after harvest, keep one follower."},
+  "Papaya":{grad:"linear-gradient(135deg,#E8873A,#C75B21)",price:1.2,water:4,first:12,feed:"Light feed every 2 months.",note:"Fast fruiting. Protect from strong wind; stake young plants."},
+  "Guava":{grad:"linear-gradient(135deg,#8FCB7A,#4E7A3A)",price:1.4,water:7,first:24,feed:"Compost at start of rains.",note:"Very hardy. Prune to keep an open centre for sunlight."},
+  "Pineapple":{grad:"linear-gradient(135deg,#DDAE51,#B07D2B)",price:2.0,water:10,first:20,feed:"Foliar feed monthly.",note:"Needs excellent drainage. Plant slips at 45 cm spacing."},
+  "Jackfruit":{grad:"linear-gradient(135deg,#7A9A3D,#3E5A1E)",price:1.1,water:8,first:60,feed:"Compost yearly.",note:"Big tree — give 10 m+ space. Fruits on the trunk."},
+  "Passion Fruit":{grad:"linear-gradient(135deg,#8E44AD,#5B2C6F)",price:2.6,water:3,first:14,feed:"Feed monthly while flowering.",note:"Needs a trellis. Hand-pollinate flowers for better set."}
+};
+var KEY="bibale8_v2";
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function uid(p){return p+"-"+Math.random().toString(36).slice(2,8).toUpperCase()}
+function todayISO(){return new Date().toISOString().slice(0,10)}
+function monthsBetween(a,b){var ms=new Date(b)-new Date(a);return Math.max(0,Math.floor(ms/(1000*60*60*24*30.44)))}
+function fmtDate(iso){try{return new Date(iso+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}catch(e){return iso}}
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},2600)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){} updateSync()}
+function load(){try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){} return null}
+
+/* ---------- Seed (example household, clearly editable) ---------- */
+function seed(){
+  var now=new Date();function ago(m){var d=new Date(now);d.setMonth(d.getMonth()-m);return d.toISOString().slice(0,10)}
+  return {
+    user:{name:"Amina",household:"Mbeki Household",village:"Green Valley",role:"household"},
+    queue:0,
+    trees:[
+      {id:"B8-MNG-0042",species:"Mango",name:"Kent Mango 1",planted:ago(34),status:"Fruiting",height:3.4,health:92,water:70,x:18,y:30,photo:""},
+      {id:"B8-ORG-0117",species:"Orange",name:"Valencia Orange",planted:ago(26),status:"Fruiting",height:2.6,health:88,water:55,x:42,y:22,photo:""},
+      {id:"B8-AVC-0009",species:"Avocado",name:"Hass Avocado",planted:ago(18),status:"Growing",height:2.1,health:81,water:64,x:66,y:34,photo:""},
+      {id:"B8-BAN-0231",species:"Banana",name:"Matoke Banana",planted:ago(9),status:"Fruiting",height:2.8,health:95,water:78,x:82,y:58,photo:""},
+      {id:"B8-PAP-0058",species:"Papaya",name:"Solo Papaya",planted:ago(7),status:"Young",height:1.6,health:90,water:72,x:30,y:66,photo:""},
+      {id:"B8-GUV-0063",species:"Guava",name:"White Guava",planted:ago(14),status:"Growing",height:1.9,health:74,water:48,x:56,y:76,photo:""}
+    ],
+    harvests:[
+      {tree:"Kent Mango 1",species:"Mango",date:ago(1),kg:18,use:"Home + market"},
+      {tree:"Matoke Banana",species:"Banana",date:ago(1),kg:24,use:"Home"},
+      {tree:"Solo Papaya",species:"Papaya",date:ago(2),kg:9,use:"Home + neighbours"},
+      {tree:"Kent Mango 1",species:"Mango",date:ago(3),kg:12,use:"Market"},
+      {tree:"Matoke Banana",species:"Banana",date:ago(4),kg:16,use:"Home"}
+    ],
+    tasks:[
+      {id:"t1",title:"Water Mango, Orange & Avocado",desc:"Deep water early morning · 10–15 L per young tree",when:"Today",tree:"Kent Mango 1",done:false},
+      {id:"t2",title:"Mulch around Solo Papaya",desc:"Add dry grass mulch 5 cm thick, keep away from stem",when:"Today",tree:"Solo Papaya",done:false},
+      {id:"t3",title:"Check fruit-fly traps",desc:"Replace traps before mango ripens",when:"Tomorrow",tree:"Kent Mango 1",done:false},
+      {id:"t4",title:"Feed Banana mat with compost",desc:"One bucket compost ring around the mat",when:"In 3 days",tree:"Matoke Banana",done:false}
+    ],
+    announcements:[
+      {title:"🌧️ Rainy-season planting drive",body:"Free mango & avocado seedlings at the community centre this Saturday, 9 am. Bring your BIBALE8 tree IDs.",date:ago(0)},
+      {title:"🏆 Village passes 1,200 trees",body:"Green Valley households have registered 1,246 trees. 78% are surviving — keep watering through dry spells.",date:ago(1)}
+    ],
+    posts:[
+      {who:"Grace N.",village:"Riverside",text:"Our first passion fruit harvest! Trellis tip: water deeply at flowering and the fruit set doubled. 🌱",likes:24,date:ago(0)},
+      {who:"Peter O.",village:"Green Valley",text:"Mulched the banana mat with grass clippings — soil stayed moist all dry week. Photo attached to my Matoke tree.",likes:11,date:ago(2)},
+      {who:"Sunrise Primary School",village:"Hilltop",text:"Our school garden planted 30 guava trees with BIBALE8. Pupils track watering in turns.",likes:38,date:ago(5)}
+    ]
+  };
+}
+var state = load() || seed();
+function queueSync(){ if(!navigator.onLine){state.queue=(state.queue||0)+1} }
+function updateSync(){
+  var off=!navigator.onLine, dot=$("syncDot");
+  if(dot){dot.classList.toggle("off",off);$("syncText").textContent = off ? ("Offline · "+(state.queue||0)+" change(s) queued") : ((state.queue||0)>0 ? "Back online · syncing…" : "Saved on this device"); }
+}
+window.addEventListener("online",function(){ if(state.queue>0){state.queue=0;save();toast("Back online — changes synced ✅")} updateSync(); });
+window.addEventListener("offline",updateSync);
+
+/* ---------- Navigation (hash routing) ---------- */
+var VIEWS=["home","garden","care","learn","community","impact","admin"];
+function show(id){
+  if(VIEWS.indexOf(id)<0)id="home";
+  VIEWS.forEach(function(v){$("view-"+v).classList.toggle("on",v===id)});
+  document.querySelectorAll("#bottomNav button").forEach(function(b){b.classList.toggle("on",b.dataset.view===id)});
+  $("roleBtn").textContent = state.user.role==="admin" ? "🛠️ Admin" : "👩‍🌾 Household";
+  if(location.hash!=="#"+id){try{history.replaceState(null,"","#"+id)}catch(e){}}
+  window.scrollTo({top:0});
+}
+document.querySelectorAll("#bottomNav button").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view)})});
+document.querySelectorAll("[data-go]").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.go)})});
+window.addEventListener("hashchange",function(){show(location.hash.replace("#","")||"home")});
+
+/* ---------- Derived stats ---------- */
+function stats(){
+  var t=state.trees;
+  var kg=state.harvests.reduce(function(s,h){return s+(+h.kg||0)},0);
+  var saved=state.harvests.reduce(function(s,h){var sp=SPECIES[h.species];return s+(+h.kg||0)*(sp?sp.price:1.5)},0);
+  return {
+    planted:t.length,
+    growing:t.filter(function(x){return x.status==="Growing"||x.status==="Young"}).length,
+    fruiting:t.filter(function(x){return x.status==="Fruiting"}).length,
+    surviving:t.filter(function(x){return x.status!=="Struggling"}).length,
+    struggling:t.filter(function(x){return x.status==="Struggling"}).length,
+    kg:kg, saved:saved,
+    avgHealth:t.length?Math.round(t.reduce(function(s,x){return s+x.health},0)/t.length):0
+  };
+}
+function treeById(id){return state.trees.find(function(t){return t.id===id})}
+function growthPct(t){
+  var sp=SPECIES[t.species]; if(!sp)return 20;
+  var ageM=monthsBetween(t.planted,todayISO());
+  var pct=Math.min(92, Math.round(12 + (ageM/Math.max(1,sp.first))*70));
+  if(t.status==="Fruiting")pct=Math.max(pct,80);
+  return pct;
+}
+
+/* ---------- Rendering ---------- */
+function renderHeader(){
+  $("greetName").textContent="Hello, "+(state.user.name||"Gardener")+" 👋";
+  $("greetSub").textContent=(state.user.village||"Your village")+" · "+(state.user.household||"");
+  $("avatarEl").textContent=(state.user.name||"G").slice(0,1).toUpperCase();
+  $("loginBtn").textContent = state.user.name ? "Account" : "Sign in";
+  updateSync();
+}
+function taskHTML(t){
+  return '<div class="taskRow"><button type="button" class="check '+(t.done?"done":"")+'" data-task="'+t.id+'" aria-label="Mark done">'+(t.done?"✓":"")+'</button><div style="min-width:0;flex:1"><b>'+esc(t.title)+'</b><div class="sub">'+esc(t.desc)+'</div></div><span class="tag '+(t.when==="Today"?"":"green")+'">'+esc(t.when)+'</span></div>';
+}
+function renderTasks(){
+  var html = state.tasks.length? state.tasks.map(taskHTML).join("") : '<p class="sub">No care tasks yet — register a tree and reminders will appear here.</p>';
+  $("todayTasks").innerHTML=html;
+  $("careTasks").innerHTML=html;
+  document.querySelectorAll("[data-task]").forEach(function(b){b.addEventListener("click",function(){
+    var t=state.tasks.find(function(x){return x.id===b.dataset.task}); if(!t)return;
+    t.done=!t.done; save(); renderTasks();
+    toast(t.done? "Done ✓ — "+t.title : "Reopened: "+t.title);
+  })});
+}
+function renderAnnouncements(){
+  $("announcements").innerHTML = state.announcements.map(function(a){
+    return '<article class="card flat announce"><div class="kicker">'+esc(fmtDate(a.date))+'</div><h3 style="font-size:20px;margin:6px 0">'+esc(a.title)+'</h3><p class="sub" style="margin:0">'+esc(a.body)+'</p></article>';
+  }).join("") || '<p class="sub">No announcements yet.</p>';
+}
+function renderHealth(){
+  var s=stats();
+  var tiles=[
+    {k:"Avg. tree health",v:s.avgHealth+"%",d:"Across all your trees"},
+    {k:"Water needs today",v:state.trees.filter(function(t){return t.water<60}).length+" trees",d:"Below 60% soil moisture"},
+    {k:"Harvested so far",v:s.kg+" kg",d:"Fruit picked & recorded"},
+    {k:"Est. savings",v:"$"+s.saved.toFixed(2),d:"At local market prices"}
+  ];
+  $("healthTiles").innerHTML=tiles.map(function(t){
+    return '<div class="card flat"><div class="kicker">'+t.k+'</div><div class="bigNum">'+t.v+'</div><div class="sub">'+t.d+'</div></div>';
+  }).join("");
+  $("statPlanted").textContent=s.planted; $("statGrowing").textContent=s.growing; $("statFruiting").textContent=s.fruiting;
+}
+function renderMap(){
+  var pins=state.trees.map(function(t,i){
+    var col=["#D35400","#E67E22","#174D35","#75A95B","#DDAE51","#2E8B57"][i%6];
+    return '<g class="pin" data-tree="'+t.id+'" transform="translate('+t.x*4+','+t.y*3+')" tabindex="0" role="button" aria-label="'+esc(t.name)+'"><circle r="13" fill="'+col+'" stroke="#fff" stroke-width="3"/><text text-anchor="middle" dy="4" font-size="11" fill="#fff" font-weight="bold">'+esc(t.species.slice(0,1))+'</text></g>';
+  }).join("");
+  $("gardenMap").innerHTML='<svg viewBox="0 0 400 300" style="background:linear-gradient(160deg,var(--surface2),var(--bg))">'
+    +'<path d="M0 90 Q100 40 200 80 T400 70 V300 H0Z" fill="var(--surface2)" opacity=".7"/>'
+    +'<path d="M40 300 Q160 180 190 0" stroke="var(--gold)" stroke-width="16" fill="none" opacity=".55"/>'
+    +'<rect x="300" y="180" width="70" height="50" rx="8" fill="var(--surface)" stroke="var(--line)"/><text x="335" y="210" text-anchor="middle" font-size="11" fill="var(--muted)">Home</text>'
+    +'<text x="16" y="28" font-size="13" font-weight="700" fill="var(--ink)">'+esc(state.user.household||"My garden")+' · '+esc(state.user.village||"")+'</text>'
+    + pins + '</svg>';
+  document.querySelectorAll(".pin").forEach(function(p){
+    p.addEventListener("click",function(){openTree(p.dataset.tree)});
+    p.addEventListener("keydown",function(e){if(e.key==="Enter")openTree(p.dataset.tree)});
+  });
+}
+function treeCard(t){
+  var sp=SPECIES[t.species]||{};
+  var pct=growthPct(t);
+  var cover = t.photo ? '<img src="'+t.photo+'" alt="'+esc(t.name)+' photo">' : '';
+  return '<article class="card treeCard"><div class="treeCover" style="background:'+(sp.grad||"#174D35")+'">'+cover+'<span class="spName">'+esc(t.species)+'</span><span class="status">'+esc(t.status)+'</span></div>'
+    +'<div class="treeBody"><b>'+esc(t.name)+'</b> <span class="sub">· '+t.id+'</span>'
+    +'<div class="progress" aria-hidden="true"><i style="width:'+pct+'%"></i></div><div class="metaRow"><span>Growth '+pct+'%</span><span>🌱 '+monthsBetween(t.planted,todayISO())+' mo · '+t.height+' m</span></div>'
+    +'<div class="metaRow"><span>Planted '+fmtDate(t.planted)+'</span><span>Health '+t.health+'% · 💧 '+t.water+'%</span></div>'
+    +'<div class="fabRow mt"><button class="btn ghost sm" type="button" data-open="'+t.id+'">View · QR · Timeline</button><button class="btn leaf sm" type="button" data-harvest="'+t.id+'">＋ Harvest</button></div></div></article>';
+}
+function renderGarden(){
+  var q=($("searchTree").value||"").toLowerCase(), f=$("filterStatus").value;
+  var list=state.trees.filter(function(t){
+    return (!f||t.status===f) && (!q||(t.name+" "+t.species+" "+t.id).toLowerCase().indexOf(q)>=0);
+  });
+  $("treeGrid").innerHTML=list.map(treeCard).join("");
+  $("noTrees").classList.toggle("hidden",list.length>0);
+  $("gardenCount").textContent="My trees ("+state.trees.length+")";
+  document.querySelectorAll("[data-open]").forEach(function(b){b.addEventListener("click",function(){openTree(b.dataset.open)})});
+  document.querySelectorAll("[data-harvest]").forEach(function(b){b.addEventListener("click",function(){openHarvest(b.dataset.harvest)})});
+}
+var PESTS=[
+  {t:"🍋 Fruit fly",d:"Tiny flies sting ripening mango & guava. Use fruit-fly traps, pick up fallen fruit daily, and bag young fruit where possible."},
+  {t:"🍂 Yellow leaves",d:"Most often overwatering or hunger. Check drainage first; if soil is dry, feed with compost. Avocado yellowing usually = wet roots."},
+  {t:"🐛 Aphids & ants",d:"Spray aphid clusters off with water; control ants that farm them. Ladybirds are friends — avoid broad sprays."},
+  {t:"🌿 Leaf spot",d:"Remove badly spotted leaves, improve airflow by light pruning, and avoid wetting foliage when watering."}
+];
+var LEARN=[
+  {t:"Planting a fruit tree",tag:"Beginner · 6 steps",grad:"linear-gradient(135deg,#2E6B4A,#75A95B)",steps:["Dig a 60 cm hole, at least 2 weeks ahead.","Mix topsoil with compost; refill and water.","Set the seedling at nursery depth — never deeper.","Water deeply, mulch, and stake if windy.","Water 2× weekly until established."]},
+  {t:"Watering wisely",tag:"Core skill · 4 steps",grad:"linear-gradient(135deg,#2E7BC9,#174D35)",steps:["Water early morning before heat.","Go deep and slow: 10–15 L for young trees.","Mulch 5–8 cm to hold moisture.","Check soil 5 cm down before watering again."]},
+  {t:"Pruning basics",tag:"Seasonal · 5 steps",grad:"linear-gradient(135deg,#5B4A8A,#174D35)",steps:["Use clean, sharp tools; disinfect between trees.","Remove dead, diseased and crossing branches first.","Keep an open centre so light reaches inside.","Prune mango after harvest, citrus in spring.","Never remove more than a third of the canopy."]},
+  {t:"Compost for fruit trees",tag:"Soil · 5 steps",grad:"linear-gradient(135deg,#8A6A2F,#DDAE51)",steps:["Layer greens (fresh cuttings) and browns (dry leaves).","Keep it moist like a wrung-out sponge.","Turn weekly for air.","Ready in 2–3 months when dark and crumbly.","Ring-feed trees at the drip line each season."]},
+  {t:"From flower to fruit",tag:"Harvest · 4 steps",grad:"linear-gradient(135deg,#C75B21,#E8912D)",steps:["Feed before flowering, water steadily at fruit set.","Thin overcrowded fruitlets for bigger fruit.","Harvest in the cool morning.","Record kg in BIBALE8 — it tracks your savings."]},
+  {t:"Spacing that works",tag:"Planning · 4 steps",grad:"linear-gradient(135deg,#174D35,#75A95B)",steps:["Mango & jackfruit: 8–10 m apart.","Citrus & avocado: 5–6 m.","Banana mats: 3 m · Pineapple rows: 45 cm.","Leave paths for harvest and airflow."]}
+];
+function renderLearn(){
+  $("pestCards").innerHTML=PESTS.map(function(p){return '<article class="card learnCard"><h3 style="font-size:19px">'+p.t+'</h3><p class="sub" style="margin:0">'+p.d+'</p></article>'}).join("");
+  $("learnGrid").innerHTML=LEARN.map(function(l,i){
+    return '<article class="card learnCard"><div class="thumb" style="background:'+l.grad+'">'+esc(l.t)+'</div><span class="tag green">'+esc(l.tag)+'</span>'
+      +'<details><summary>Open the guide</summary><ol>'+l.steps.map(function(s){return "<li>"+esc(s)+"</li>"}).join("")+'</ol></details>'
+      +'<span class="small">▶ Video version — ask your BIBALE8 field officer for the offline video pack at the community centre.</span></article>';
+  }).join("");
+}
+var PROJECTS=[
+  {t:"🌴 Riverside planting day",d:"120 seedlings · 34 households · Sat 28 Dec",pct:72},
+  {t:"🏫 School gardens",d:"6 schools · 180 trees · pupil watering rota",pct:55},
+  {t:"💧 Drip kits for young trees",d:"Distribution phase 2 · 60 kits subsidised 50%",pct:38}
+];
+function renderCommunity(){
+  $("projectCards").innerHTML=PROJECTS.map(function(p){
+    return '<article class="card learnCard"><h3 style="font-size:20px">'+p.t+'</h3><p class="sub" style="margin:0">'+p.d+'</p><div class="progress"><i style="width:'+p.pct+'%"></i></div><span class="small">'+p.pct+'% complete</span></article>';
+  }).join("");
+  $("postFeed").innerHTML=state.posts.map(function(p){
+    return '<article class="card post flat"><div class="who"><div class="avatar">'+esc(p.who.slice(0,1))+'</div><div><b>'+esc(p.who)+'</b><div class="small">'+esc(p.village)+' · '+esc(fmtDate(p.date))+'</div></div></div><p style="margin:10px 0 4px">'+esc(p.text)+'</p><span class="tag green">♥ '+p.likes+' helping hands</span></article>';
+  }).join("");
+}
+function renderImpact(){
+  var s=stats();
+  var pctSurv=s.planted?Math.round(s.surviving/s.planted*100):0;
+  var tiles=[
+    {k:"Trees planted",v:s.planted,d:"Registered to your household"},
+    {k:"Surviving",v:pctSurv+"%",d:s.surviving+" of "+s.planted+" trees"},
+    {k:"Fruit-producing",v:s.fruiting,d:s.fruiting+" trees giving fruit"},
+    {k:"Est. savings",v:"$"+s.saved.toFixed(2),d:s.kg+" kg harvested"}
+  ];
+  $("impactTiles").innerHTML=tiles.map(function(t){return '<div class="card flat"><div class="kicker">'+t.k+'</div><div class="bigNum">'+t.v+'</div><div class="sub">'+t.d+'</div></div>'}).join("");
+  /* Monthly bar chart — one series, one axis */
+  var months=["Jul","Aug","Sep","Oct","Nov","Dec"], vals=[0,0,0,0,0,0];
+  state.harvests.forEach(function(h){var d=new Date(h.date);var now=new Date();var diff=(now.getFullYear()-d.getFullYear())*12+(now.getMonth()-d.getMonth());var idx=5-diff;if(idx>=0&&idx<6)vals[idx]+= +h.kg;});
+  var max=Math.max(10,Math.max.apply(null,vals));
+  var W=560,H=210,base=170,top=14,bw=52,gap=(W-40)/6;
+  var bars=months.map(function(m,i){
+    var h=Math.round((vals[i]/max)*(base-top)), x=20+i*gap+(gap-bw)/2, y=base-h;
+    return '<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(h,3)+'" rx="9" fill="var(--leaf)"><title>'+m+': '+vals[i]+' kg</title></rect>'
+      +'<text x="'+(x+bw/2)+'" y="'+(y-6)+'" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">'+(vals[i]||"")+'</text>'
+      +'<text x="'+(x+bw/2)+'" y="'+(base+18)+'" text-anchor="middle" font-size="12" fill="var(--muted)">'+m+'</text>';
+  }).join("");
+  $("harvestChart").innerHTML='<svg class="barChart" viewBox="0 0 '+W+' '+H+'"><line x1="14" x2="'+(W-14)+'" y1="'+base+'" y2="'+base+'" stroke="var(--line)" stroke-width="2"/>'+bars+'</svg>';
+  $("harvestRows").innerHTML=state.harvests.slice().sort(function(a,b){return b.date<a.date?-1:1}).map(function(h){
+    var sp=SPECIES[h.species]; var v=(+h.kg)*(sp?sp.price:1.5);
+    return '<tr><td><b>'+esc(h.tree)+'</b><br><span class="sub">'+esc(h.species)+'</span></td><td>'+fmtDate(h.date)+'</td><td>'+h.kg+' kg</td><td>'+esc(h.use)+'</td><td>$'+v.toFixed(2)+'</td></tr>';
+  }).join("") || '<tr><td colspan="5">No harvests recorded yet.</td></tr>';
+}
+var ADMIN_USERS=[
+  {n:"Mbeki Household",v:"Green Valley",trees:6,fruiting:3,last:"Today"},
+  {n:"Grace Njoroge",v:"Riverside",trees:11,fruiting:5,last:"Yesterday"},
+  {n:"Peter Otieno",v:"Green Valley",trees:4,fruiting:1,last:"2 days ago"},
+  {n:"Sunrise School",v:"Hilltop",trees:30,fruiting:0,last:"This week"},
+  {n:"Amina Yusuf HH",v:"Lakeside",trees:8,fruiting:4,last:"This week"}
+];
+function renderAdmin(){
+  var s=stats();
+  var tiles=[
+    {k:"Households registered",v:"184",d:"Across 5 villages"},
+    {k:"Trees distributed",v:"1,710",d:"1,246 planted & registered"},
+    {k:"Your example garden",v:s.planted,d:s.saved?("$"+s.saved.toFixed(0)+" est. savings"):"—"},
+    {k:"Survival rate",v:"78%",d:"Community-wide"}
+  ];
+  $("adminTiles").innerHTML=tiles.map(function(t){return '<div class="card flat"><div class="kicker">'+t.k+'</div><div class="bigNum">'+t.v+'</div><div class="sub">'+t.d+'</div></div>'}).join("");
+  $("adminUsers").innerHTML=ADMIN_USERS.map(function(u){return '<tr><td><b>'+u.n+'</b></td><td>'+u.v+'</td><td>'+u.trees+'</td><td>'+u.fruiting+'</td><td>'+u.last+'</td></tr>'}).join("");
+  $("projectProgress").innerHTML=PROJECTS.map(function(p){return '<div style="margin-top:12px"><b>'+p.t+'</b><div class="progress"><i style="width:'+p.pct+'%"></i></div><span class="small">'+p.pct+'%</span></div>'}).join("");
+}
+function renderAll(){renderHeader();renderTasks();renderAnnouncements();renderHealth();renderMap();renderGarden();renderLearn();renderCommunity();renderImpact();renderAdmin()}
+
+/* ---------- QR (deterministic pattern from tree ID — demo code card) ---------- */
+function drawQR(canvas,text){
+  var ctx=canvas.getContext("2d"), N=25, cell=canvas.width/N;
+  var hash=0,i; for(i=0;i<text.length;i++){hash=(hash*31+text.charCodeAt(i))>>>0}
+  function rnd(){hash=(hash*1103515245+12345)>>>0;return hash}
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle="#174D35";
+  function finder(x,y){ctx.fillRect(x*cell,y*cell,7*cell,7*cell);ctx.fillStyle="#fff";ctx.fillRect((x+1)*cell,(y+1)*cell,5*cell,5*cell);ctx.fillStyle="#174D35";ctx.fillRect((x+2)*cell,(y+2)*cell,3*cell,3*cell)}
+  for(var y=0;y<N;y++)for(var x=0;x<N;x++){
+    var inFinder=(x<8&&y<8)||(x>N-9&&y<8)||(x<8&&y>N-9);
+    if(!inFinder && rnd()%100<42)ctx.fillRect(x*cell,y*cell,cell,cell);
+  }
+  finder(0,0);finder(N-7,0);finder(0,N-7);
+}
+
+/* ---------- Modals ---------- */
+function openSheet(html){$("sheet").innerHTML=html;$("overlay").classList.add("open")}
+function closeSheet(){$("overlay").classList.remove("open")}
+$("overlay").addEventListener("click",function(e){if(e.target===$("overlay"))closeSheet()});
+
+function openTree(id){
+  var t=treeById(id); if(!t)return;
+  var sp=SPECIES[t.species]||{}; var age=monthsBetween(t.planted,todayISO());
+  var firstIn = sp.first ? Math.max(0,sp.first-age) : 0;
+  var tl=[
+    {label:"Planted — "+fmtDate(t.planted),done:true},
+    {label:"Established (roots & first flush)",done:age>=2},
+    {label:"Growing steadily · "+t.height+" m tall",done:age>=Math.max(2,(sp.first||24)/3)},
+    {label: t.status==="Fruiting" ? "First harvests recorded ✓" : ("First fruit expected in ~"+firstIn+" month(s)"),done:t.status==="Fruiting"}
+  ];
+  openSheet('<div class="fabRow" style="justify-content:space-between;align-items:start"><div><div class="kicker">'+t.id+' · '+esc(t.species)+'</div><h3>'+esc(t.name)+'</h3><p class="sub" style="margin:4px 0 0">'+esc(sp.note||"")+'</p></div><button class="chip" type="button" onclick="closeSheet()">✕ Close</button></div>'
+    +(t.photo?'<img src="'+t.photo+'" alt="" style="width:100%;border-radius:18px;margin-top:12px;max-height:220px;object-fit:cover">':"")
+    +'<div class="badgeRow"><span class="tag">'+esc(t.status)+'</span><span class="tag green">Health '+t.health+'%</span><span class="tag green">💧 '+t.water+'%</span><span class="tag green">'+age+' months old</span></div>'
+    +'<h4 style="margin:18px 0 0;font-family:Fraunces,serif">Growth timeline</h4><ul class="timeline">'
+    +tl.map(function(s){return '<li class="'+(s.done?"done":"")+'"><span class="dot">'+(s.done?"✓":"·")+'</span><div><b style="font-size:14px">'+esc(s.label)+'</b></div></li>'}).join("")
+    +'</ul><p class="sub"><b>Feeding:</b> '+esc(sp.feed||"")+'</p>'
+    +'<div style="text-align:center;margin-top:14px"><canvas id="qrCanvas" width="200" height="200" aria-label="QR code for '+t.id+'"></canvas><div class="small mt">'+t.id+'<br>Scan in the field to open this tree record (demo code).</div></div>'
+    +'<div class="fabRow mt" style="justify-content:center"><button class="btn leaf" type="button" id="sheetHarvest">＋ Record harvest</button><button class="btn ghost" type="button" id="sheetWater">💧 Mark watered</button></div>');
+  drawQR($("qrCanvas"),t.id);
+  $("sheetHarvest").onclick=function(){closeSheet();openHarvest(t.id)};
+  $("sheetWater").onclick=function(){t.water=Math.min(100,t.water+35);t.health=Math.min(100,t.health+2);queueSync();save();renderAll();toast("Marked watered 💧 "+t.name);openTree(t.id)};
+}
+function openHarvest(treeId){
+  var opts=state.trees.map(function(t){return '<option value="'+esc(t.name)+'" data-species="'+esc(t.species)+'" '+(t.id===treeId?"selected":"")+'>'+esc(t.name)+' — '+esc(t.species)+'</option>'}).join("");
+  openSheet('<div class="fabRow" style="justify-content:space-between"><h3>Record a harvest</h3><button class="chip" type="button" onclick="closeSheet()">✕</button></div>'
+    +'<form id="harvestForm"><div class="field"><label>Tree</label><select id="hTree">'+opts+'</select></div>'
+    +'<div class="formRow"><div class="field"><label>Kilograms picked</label><input id="hKg" type="number" min="0.1" step="0.1" required placeholder="e.g. 12"></div>'
+    +'<div class="field"><label>Date</label><input id="hDate" type="date" value="'+todayISO()+'"></div></div>'
+    +'<div class="field"><label>Use</label><select id="hUse"><option>Home</option><option>Market</option><option>Home + market</option><option>Shared with neighbours</option></select></div>'
+    +'<button class="btn mt" type="submit" style="width:100%">Save harvest → updates My Impact</button></form>');
+  $("harvestForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var sel=$("hTree"); var opt=sel.options[sel.selectedIndex];
+    var kg=parseFloat($("hKg").value); if(!kg||kg<=0)return;
+    state.harvests.push({tree:sel.value,species:opt.dataset.species,date:$("hDate").value||todayISO(),kg:kg,use:$("hUse").value});
+    var tr=state.trees.find(function(t){return t.name===sel.value}); if(tr&&DATEDiffOK(tr))tr.status=tr.status==="Fruiting"?tr.status:tr.status;
+    queueSync();save();closeSheet();renderAll();
+    toast("Harvest saved 🧺 "+kg+" kg — see My Impact");
+    show("impact");
+  });
+  function DATEDiffOK(){return true}
+}
+$("addHarvestTop").addEventListener("click",function(){openHarvest(state.trees[0]&&state.trees[0].id)});
+$("addTreeBtn").addEventListener("click",openAddTree);
+$("addTreeBtn2").addEventListener("click",openAddTree);
+var pickedSpecies="Mango", pickedPhoto="";
+function openAddTree(){
+  pickedSpecies="Mango"; pickedPhoto="";
+  var btns=Object.keys(SPECIES).map(function(s){return '<button type="button" data-sp="'+s+'" class="'+(s==="Mango"?"sel":"")+'">'+s+'</button>'}).join("");
+  openSheet('<div class="fabRow" style="justify-content:space-between"><h3>Register a tree</h3><button class="chip" type="button" onclick="closeSheet()">✕</button></div>'
+    +'<p class="sub">Works offline — the tree is saved on this device and syncs later.</p>'
+    +'<form id="treeForm"><div class="field"><label>1 · Choose fruit species</label><div class="speciesPick" id="spPick">'+btns+'</div></div>'
+    +'<div class="formRow"><div class="field"><label>2 · Tree name</label><input id="tName" required placeholder="e.g. Backyard Mango"></div>'
+    +'<div class="field"><label>3 · Planting date</label><input id="tDate" type="date" value="'+todayISO()+'" required></div></div>'
+    +'<div class="formRow"><div class="field"><label>4 · Height (m, optional)</label><input id="tHeight" type="number" step="0.1" min="0" placeholder="0.8"></div>'
+    +'<div class="field"><label>5 · Photo (optional)</label><input id="tPhoto" type="file" accept="image/*"></div></div>'
+    +'<img id="tPreview" class="hidden" alt="Tree photo preview" style="width:100%;border-radius:16px;margin-top:12px;max-height:180px;object-fit:cover">'
+    +'<button class="btn mt" type="submit" style="width:100%">Register tree 🌱</button></form>');
+  $("spPick").addEventListener("click",function(e){
+    var b=e.target.closest("[data-sp]"); if(!b)return; pickedSpecies=b.dataset.sp;
+    document.querySelectorAll("#spPick button").forEach(function(x){x.classList.toggle("sel",x===b)});
+    if(!$("tName").value)$("tName").value=pickedSpecies+" "+(state.trees.length+1);
+  });
+  $("tPhoto").addEventListener("change",function(){
+    var f=this.files&&this.files[0]; if(!f)return;
+    var r=new FileReader(); r.onload=function(){pickedPhoto=String(r.result);var im=$("tPreview");im.src=pickedPhoto;im.classList.remove("hidden")}; r.readAsDataURL(f);
+  });
+  $("treeForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var code=pickedSpecies.slice(0,3).toUpperCase().replace(/[^A-Z]/g,"X");
+    var t={id:"B8-"+code+"-"+String(Math.floor(1000+Math.random()*9000)),species:pickedSpecies,name:$("tName").value.trim()||pickedSpecies,planted:$("tDate").value||todayISO(),status:"Young",height:parseFloat($("tHeight").value)||0.8,health:85,water:65,x:12+Math.round(Math.random()*72),y:14+Math.round(Math.random()*66),photo:pickedPhoto};
+    state.trees.unshift(t);
+    state.tasks.unshift({id:uid("t"),title:"Water "+t.name,desc:"First deep watering after planting · 5 L",when:"Today",tree:t.name,done:false});
+    queueSync();save();closeSheet();renderAll();
+    toast("🌱 "+t.name+" registered · "+t.id);
+    show("garden");
+  });
+}
+$("newPostBtn").addEventListener("click",function(){
+  openSheet('<div class="fabRow" style="justify-content:space-between"><h3>Share with community</h3><button class="chip" type="button" onclick="closeSheet()">✕</button></div>'
+    +'<form id="postForm"><div class="field"><label>Your update</label><textarea id="pText" rows="4" required placeholder="e.g. First papaya harvest today — 6 kg!"></textarea></div>'
+    +'<button class="btn mt" type="submit" style="width:100%">Post to community</button></form>');
+  $("postForm").addEventListener("submit",function(e){e.preventDefault();
+    state.posts.unshift({who:state.user.name||"You",village:state.user.village||"",text:$("pText").value.trim(),likes:0,date:todayISO()});
+    queueSync();save();closeSheet();renderCommunity();toast("Posted to Community 🤝");
+  });
+});
+$("loginBtn").addEventListener("click",function(){
+  openSheet('<div class="fabRow" style="justify-content:space-between"><h3>Your BIBALE8 account</h3><button class="chip" type="button" onclick="closeSheet()">✕</button></div>'
+    +'<p class="sub">Demo sign-in stored on this device. In the full service this connects to secure BIBALE8 accounts.</p>'
+    +'<form id="authForm"><div class="field"><label>Your name</label><input id="aName" required value="'+esc(state.user.name||"")+'"></div>'
+    +'<div class="formRow"><div class="field"><label>Household</label><input id="aHH" value="'+esc(state.user.household||"")+'"></div>'
+    +'<div class="field"><label>Village</label><input id="aVil" value="'+esc(state.user.village||"")+'"></div></div>'
+    +'<div class="field"><label>Phone (for reminders)</label><input id="aPhone" type="tel" placeholder="07xx xxx xxx"></div>'
+    +'<button class="btn mt" type="submit" style="width:100%">Save & continue</button></form>');
+  $("authForm").addEventListener("submit",function(e){e.preventDefault();
+    state.user.name=$("aName").value.trim();state.user.household=$("aHH").value.trim();state.user.village=$("aVil").value.trim();
+    queueSync();save();closeSheet();renderAll();toast("Welcome, "+state.user.name+" 🌱");
+  });
+});
+$("roleBtn").addEventListener("click",function(){
+  state.user.role = state.user.role==="admin" ? "household" : "admin";
+  save(); renderHeader(); renderAdmin();
+  if(state.user.role==="admin"){show("admin");toast("Admin dashboard — publish announcements from here")}else{show("home");toast("Household view")}
+});
+$("announceForm").addEventListener("submit",function(e){e.preventDefault();
+  state.announcements.unshift({title:$("annTitle").value.trim(),body:$("annBody").value.trim(),date:todayISO()});
+  $("annTitle").value="";$("annBody").value="";queueSync();save();renderAnnouncements();toast("Published ✓ Households see it on Home");
+});
+["searchTree","filterStatus"].forEach(function(id){$(id).addEventListener("input",renderGarden);$(id).addEventListener("change",renderGarden)});
+
+/* ---------- Care assistant (offline knowledge base) ---------- */
+function answer(q){
+  q=q.toLowerCase();
+  function speciesHit(){for(var s in SPECIES){if(q.indexOf(s.toLowerCase())>=0)return s}return null}
+  var sp=speciesHit();
+  if(q.indexOf("fruit fly")>=0||q.indexOf("fly")>=0)return "Fruit fly control:\n• Hang fruit-fly traps now, before fruit ripens.\n• Pick up fallen fruit daily — larvae hide there.\n• Bag young fruit in paper/cloth bags where you can.\n• Harvest ripe fruit promptly; don't leave it on the tree.\n"+(sp?"For "+sp+": "+(SPECIES[sp].note):"");
+  if(q.indexOf("yellow")>=0)return "Yellow leaves — check in this order:\n1) Drainage: dig 15 cm down. Soggy = too much water (common killer of avocado).\n2) Food: pale all-over leaves often mean the tree needs compost/feed.\n3) Mulch: keep a 10 cm mulch ring, away from the trunk.\nFix drainage first, then feed — don't water more if the soil is already wet.";
+  if(q.indexOf("banana")>=0)return "Banana spacing & care:\n• Mats 3 m apart; keep one main stem + one follower per mat.\n• Water every 3–4 days in dry weather — bananas drink a lot.\n• Compost monthly around the mat; they are heavy feeders.\n• Cut the bunch stem after harvest and remove old leaves.";
+  if(q.indexOf("prune")>=0||q.indexOf("pruning")>=0)return "Pruning basics:\n• Tools clean & sharp; disinfect between trees.\n• Remove dead, diseased, crossing wood first.\n• Aim for an open centre so light and air move through.\n• Mango: prune after harvest. Citrus: light prune in spring. Never cut more than ⅓ of the canopy at once.";
+  if(q.indexOf("water")>=0)return "Watering guide:\n• Young trees: 10–15 L deeply, 2× a week, early morning.\n• Established trees: deeper, less often.\n• Check soil 5 cm down before watering — dry means water, damp means wait.\n• Mulch 5–8 cm thick to keep moisture in.";
+  if(q.indexOf("when")>=0&&sp)return sp+" typically fruits about "+SPECIES[sp].first+" months after planting (from a grafted/healthy nursery seedling).\nCare tip: "+SPECIES[sp].note+"\nFeeding: "+SPECIES[sp].feed;
+  if(sp)return sp+" — quick guide:\n• "+SPECIES[sp].note+"\n• Feeding: "+SPECIES[sp].feed+"\n• Water roughly every "+SPECIES[sp].water+" days (more in dry heat).\n• First fruit: ~"+SPECIES[sp].first+" months. Market value guide: $"+SPECIES[sp].price.toFixed(2)+"/kg.";
+  if(q.indexOf("pest")>=0||q.indexOf("disease")>=0||q.indexOf("aphid")>=0)return "Common problems:\n• Aphids: blast off with water; ants farm them — control ants.\n• Leaf spot: remove bad leaves, improve airflow, keep water off foliage.\n• Fruit fly: traps + fallen-fruit hygiene (see Care cards below).\nTell me the fruit and symptom, e.g. 'yellow leaves avocado', and I'll be specific.";
+  if(q.indexOf("soil")>=0||q.indexOf("plant")>=0)return "Soil prep in 5 steps:\n1) Dig a 60 cm hole 2 weeks ahead.\n2) Mix topsoil + compost (1 bucket/hole).\n3) Water-fill test: drains within an hour = good.\n4) Refill, make a watering basin, mulch.\n5) Plant at nursery depth, water deeply, stake if windy.";
+  return "I can help with watering, feeding, pruning, pests (try 'fruit fly'), yellow leaves, soil prep, spacing, and when a species fruits (try 'when does mango fruit?').\n\nTip: "+(sp?SPECIES[sp].note:"Start with deep watering, mulch, and compost each rainy season — that solves most problems.");
+}
+$("askForm").addEventListener("submit",function(e){e.preventDefault();
+  var q=$("askInput").value.trim(); if(!q)return;
+  $("askAnswer").hidden=false; $("askText").textContent=answer(q);
+});
+document.querySelectorAll(".askChip").forEach(function(c){c.addEventListener("click",function(){$("askInput").value=c.textContent.trim();$("askForm").requestSubmit()})});
+
+/* ---------- Splash & boot ---------- */
+$("enterBtn").addEventListener("click",function(){
+  var s=$("splash"); s.style.transition="opacity .35s"; s.style.opacity="0";
+  setTimeout(function(){s.hidden=true},360);
+});
+renderAll();
+show(location.hash.replace("#","")||"home");
+</script>
+
+</body></html>

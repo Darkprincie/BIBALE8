@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-electron/
+android/
+ios/
+*.log
+server/data.json
+*.crdownload
+build-tools-dl/
+
+# stray local Android SDK symlink target (not source)
+/~/
+*.apk
+!dist/.gitkeep

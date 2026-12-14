@@ -1,0 +1,62 @@
+{
+  "name": "bibale8-desktop",
+  "version": "2.0.0",
+  "description": "BIBALE8 desktop app (Electron) — Plant Once, Harvest Forever.",
+  "main": "main.js",
+  "productName": "BIBALE8",
+  "author": "BIBALE8",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:linux": "electron-builder --linux AppImage deb --x64",
+    "dist:win": "electron-builder --win zip nsis --x64",
+    "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
+    "dist:all": "electron-builder -mwl --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.bibale8.app",
+    "productName": "BIBALE8",
+    "copyright": "BIBALE8 — Plant Once, Harvest Forever",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      {
+        "from": "../app",
+        "to": ".",
+        "filter": ["**/*", "!_shot-*"]
+      }
+    ],
+    "directories": {
+      "output": "../dist-electron"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "description": "BIBALE8 fruit-garden app. Plant Once, Harvest Forever.",
+      "icon": "../app/icons/icon-512.png"
+    },
+    "win": {
+      "target": ["zip", "nsis"],
+      "icon": "../app/icons/icon-512.png",
+      "artifactName": "BIBALE8-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "target": ["dmg", "zip"],
+      "category": "public.app-category.productivity",
+      "icon": "../app/icons/icon-512.png",
+      "hardenedRuntime": false
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "appId": "com.bibale8.app",
+  "appName": "BIBALE8",
+  "webDir": "app",
+  "backgroundColor": "#174D35",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#174D35"
+    }
+  }
+}
