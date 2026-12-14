@@ -4,7 +4,8 @@
   "description": "BIBALE8 desktop app (Electron) — Plant Once, Harvest Forever.",
   "main": "main.js",
   "productName": "BIBALE8",
-  "author": "BIBALE8",
+  "homepage": "https://darkprincie.github.io/BIBALE8/",
+  "author": { "name": "BIBALE8", "email": "maintainer@bibale8.local" },
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
