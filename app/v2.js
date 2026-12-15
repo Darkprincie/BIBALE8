@@ -529,9 +529,13 @@
     if (/^https?:$/.test(location.protocol)) return location.origin;
     return "http://localhost:8787";
   }
+  function pubHeaders() {
+    /* ngrok free tier shows a browser interstitial unless this header is sent */
+    try { return serverBase().indexOf("ngrok") >= 0 ? { "ngrok-skip-browser-warning": "1" } : {}; } catch (e) { return {}; }
+  }
   function api(path, opts) {
     opts = opts || {};
-    var headers = { "Content-Type": "application/json" };
+    var headers = Object.assign({ "Content-Type": "application/json" }, pubHeaders());
     if (ex.sync.token) headers.Authorization = "Bearer " + ex.sync.token;
     return fetch(serverBase() + path, Object.assign({ headers: headers }, opts)).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
@@ -738,7 +742,7 @@
     var email = (($("syncEmail").value || "")).trim();
     if (!email) { acctStatus("Enter your account email above first, then tap Email me a reset link."); return; }
     ex.sync.email = email; ex.sync.url = serverBase(); saveEx();
-    fetch(serverBase() + "/api/password-reset/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email }) })
+    fetch(serverBase() + "/api/password-reset/request", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, pubHeaders()), body: JSON.stringify({ email: email }) })
       .then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (j) { acctStatus(j.message || "If an account exists for that email, a single-use reset link is on its way (valid 1 hour). Check your inbox (and spam folder)."); })
       .catch(function (e) { acctStatus("Reset request failed: " + e.message + " — is the server URL correct and online?"); });
@@ -746,7 +750,7 @@
   function confirmReset() {
     var token = ($("resetToken").value || "").trim(), nw = $("resetNew").value;
     if (!token || nw.length < 8) { acctStatus("Paste the reset token from your email and choose a new password (8+ characters)."); return; }
-    fetch(serverBase() + "/api/password-reset/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: token, newPassword: nw }) })
+    fetch(serverBase() + "/api/password-reset/confirm", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, pubHeaders()), body: JSON.stringify({ token: token, newPassword: nw }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Reset failed"); return j; }); })
       .then(function () {
         ex.sync.token = ""; ex.sync.rev = 0; saveEx();
