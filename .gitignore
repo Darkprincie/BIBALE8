@@ -12,3 +12,9 @@ build-tools-dl/
 /~/
 *.apk
 !dist/.gitkeep
+
+# SQLite database (never commit)
+*.db
+*.db-wal
+*.db-shm
+server/bibale8.db*

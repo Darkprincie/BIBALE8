@@ -121,3 +121,20 @@ The sync server (`server/server.js`) is live-ready anywhere Node runs:
 - **Instant from your own computer:** `node server/server.js` then `cloudflared tunnel --url http://127.0.0.1:8787` prints a public `https://….trycloudflare.com` URL while that computer stays on.
 Paste whichever URL into the app under **Tools → Backup & sync → Server URL**, create your account, then Sync now on phone/desktop/browser.
 - **GitHub-only sync (no server at all):** Tools → Backup & sync → GitHub storage. Create a *private* repo (e.g. `bibale8-data`), create a fine-grained token for that repo only (Contents: read/write), paste repo + token + your email into the app, then “Sync via GitHub”. Each household syncs to its own file (`households/<email>.json`) in that repo; union-merge prevents losses. Admin announcements: edit `announcements.json` in that repo on github.com and households pull it on sync/boot. The token is stored only on that device — never share it, and use a token limited to the data repo.
+
+## Database, accounts & control center (server v3)
+The sync server now runs on a **real SQLite database** (`server/bibale8.db`, or `$BIBALE8_DB`):
+tables for `users`, `sessions`, `garden_docs`, `announcements`, `password_resets`, `audit_log`.
+
+**Per-person accounts, owner-only access**
+- Register with email + password (8+ characters). Passwords are scrypt-hashed; sessions are random tokens (only hashes stored, 30-day expiry).
+- Each account's garden document is a separate row — an account can only ever sync **its own** garden. Sessions can be listed/revoked per device from Tools → Backup & sync.
+- 5 wrong passwords lock the account for 15 minutes.
+- **Password reset by email:** Tools → “Email me a reset link” → single-use link (1 hour) arrives by email → sign in with the new password; all old sessions are signed out. Works when SMTP env vars are set (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`; Gmail: smtp.gmail.com:587 with an App Password). Without SMTP the link is logged on the server console (local/dev only).
+
+**Control center (admins only)** — set `ADMIN_EMAILS=you@example.com` on the server *before* you register; your account gets the admin role. Admin view in the app then goes live:
+registered accounts, active/disabled, trees/fruiting/harvest totals, per-account controls
+(**disable** → sessions revoked + login blocked, **enable**, **reset password** → issues a temporary password, **delete** with confirm), announcement publishing to all households, and a full audit log of logins/resets/admin actions.
+
+**Deploy publicly:** the root `Dockerfile` + `render.yaml` are ready — render.com → New → Blueprint → this repo → set `ADMIN_EMAILS` (+ SMTP vars) → Apply. Mount/attach storage at `/data` for a persistent database (free tier DB resets on redeploy without it).
+Server tests: `/usr/bin/node server/test-api.js` (40 checks).

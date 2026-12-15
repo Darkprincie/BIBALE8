@@ -212,7 +212,7 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:55;padding:0 max(16px,
   <!-- HEADER -->
   <header class="top">
     <div class="avatar" id="avatarEl">A</div>
-    <div class="hello"><b id="greetName">Hello, Amina 👋</b><span id="greetSub">Welcome back · Your garden is thriving</span></div>
+    <div class="hello"><b id="greetName">Hello, Mr.Jones 👋</b><span id="greetSub">Welcome back · Your garden is thriving</span></div>
     <div class="topActions">
       <span class="syncDot" id="syncDot"><i></i><span id="syncText">Saved on this device</span></span>
       <button class="chip" id="roleBtn" type="button">👩‍🌾 Household</button>
@@ -461,7 +461,7 @@ function show(id){
 }
 document.querySelectorAll("#bottomNav button").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view)})});
 document.querySelectorAll("[data-go]").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.go)})});
-window.addEventListener("hashchange",function(){show(location.hash.replace("#","")||"home")});
+window.addEventListener("hashchange",function(){(function(){try{if(location.hash.indexOf("#reset=")===0)sessionStorage.setItem("bibale8_reset",location.hash.slice(7))}catch(e){}})(),show(location.hash.replace("#","")||"home")});
 
 /* ---------- Derived stats ---------- */
 function stats(){
@@ -804,7 +804,7 @@ $("enterBtn").addEventListener("click",function(){
   setTimeout(function(){s.hidden=true},360);
 });
 renderAll();
-show(location.hash.replace("#","")||"home");
+(function(){try{if(location.hash.indexOf("#reset=")===0)sessionStorage.setItem("bibale8_reset",location.hash.slice(7))}catch(e){}})(),show(location.hash.replace("#","")||"home");
 </script>
 
 

@@ -1,13 +1,18 @@
-# BIBALE8 sync server + web app — one container, zero dependencies.
+# BIBALE8 sync server (SQLite) + web app — one container.
 # Works on Render, Railway, Fly.io, Coolify, any Docker host.
-FROM node:22-alpine
+# Node 24 provides the built-in node:sqlite database engine.
+FROM node:24-alpine
 WORKDIR /app
-COPY server/ server/
+# Install server deps first (nodemailer for password-reset emails)
+COPY server/package.json server/package-lock.json ./server/
+RUN cd server && npm ci --omit=dev
+# App code
+COPY server/server.js server/test-api.js ./server/
 COPY app/ app/
-# Data lives outside the image layers if you mount a volume at /data
-# (set BIBALE8_DATA=/data/data.json there; without a volume it still runs,
-# with an ephemeral database — fine for trials, attach a disk for keeps).
-ENV PORT=8787 BIBALE8_DATA=/data/data.json
+# SQLite database lives at /data/bibale8.db — mount a persistent disk there
+# in production (Render: add a Disk mounted at /data; without it the DB is
+# ephemeral and resets on redeploy — fine for trials).
+ENV PORT=8787 BIBALE8_DB=/data/bibale8.db
 VOLUME ["/data"]
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \

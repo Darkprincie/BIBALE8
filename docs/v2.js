@@ -80,6 +80,19 @@
       + '<button class="btn ghost sm" id="syncLoginBtn" type="button">Sign in</button>'
       + '<button class="btn leaf sm" id="syncNowBtn" type="button">⇅ Sync now</button></div>'
       + '<p class="small mt" id="syncStatus"></p>'
+      + '<div class="fabRow mt"><button class="btn ghost sm" id="syncLogoutBtn" type="button">Sign out</button>'
+      + '<button class="btn ghost sm" id="sessRevokeBtn" type="button">Sign out my other devices</button>'
+      + '<span class="small" id="sessNote"></span></div>'
+      + '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'
+      + '<p class="sub"><b>Your account security:</b> only you can sign in to your account. Change your password, or reset it by email if you forget it — the reset link is single-use and signs out all other devices.</p>'
+      + '<div class="formRow"><div class="field"><label for="acctCur">Current password</label><input id="acctCur" type="password" autocomplete="current-password"></div>'
+      + '<div class="field"><label for="acctNew">New password (8+ chars)</label><input id="acctNew" type="password" autocomplete="new-password"></div></div>'
+      + '<button class="btn ghost sm mt" id="changePwBtn" type="button">Change my password</button>'
+      + '<div class="formRow mt"><div class="field"><label for="resetToken">Reset token (from email link)</label><input id="resetToken" placeholder="Paste token from your email"></div>'
+      + '<div class="field"><label for="resetNew">New password</label><input id="resetNew" type="password" autocomplete="new-password"></div></div>'
+      + '<div class="fabRow mt"><button class="btn ghost sm" id="resetReqBtn" type="button">✉ Email me a reset link</button>'
+      + '<button class="btn gold sm" id="resetConfirmBtn" type="button">Reset password with token</button></div>'
+      + '<p class="small mt" id="acctStatus"></p>'
       + '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'
       + '<p class="sub"><b>GitHub-only sync (no server needed):</b> sync through a private GitHub repository you own. Create a private repo (e.g. <code>bibale8-data</code>), make a fine-grained token limited to that repo with Contents read/write, and paste both below. Your garden is stored as a file in that repo — the token never leaves this device.</p>'
       + '<div class="formRow"><div class="field"><label for="ghRepo">GitHub repo (owner/name)</label><input id="ghRepo" placeholder="Darkprincie/bibale8-data"></div>'
@@ -150,6 +163,12 @@
     $("syncRegisterBtn").addEventListener("click", function () { syncAuth(false); });
     $("syncLoginBtn").addEventListener("click", function () { syncAuth(true); });
     $("syncNowBtn").addEventListener("click", syncNow);
+    $("syncLogoutBtn").addEventListener("click", syncLogout);
+    $("sessRevokeBtn").addEventListener("click", revokeOtherSessions);
+    $("changePwBtn").addEventListener("click", changePassword);
+    $("resetReqBtn").addEventListener("click", requestReset);
+    $("resetConfirmBtn").addEventListener("click", confirmReset);
+    refreshAcctUI();
     if (ex.sync.url) $("syncUrl").value = ex.sync.url;
     if (ex.sync.email) $("syncEmail").value = ex.sync.email;
     ex.gh = ex.gh || { repo: "", token: "", email: "", rev: 0 };
@@ -532,6 +551,7 @@
       ex.sync.token = j.token; saveEx();
       syncStatus("✓ Signed in as " + email + ". Tap Sync now.");
       toast2("Sync account ready ✓");
+      refreshAcctUI();
       syncNow();
     }).catch(function (e) { syncStatus("Sign-in failed: " + e.message + " — is the server running at " + serverBase() + "?"); });
   }
@@ -675,6 +695,69 @@
       });
     }).catch(function (e) { ghStatus("GitHub sync failed: " + e.message + " (token needs Contents read/write on " + cfg.repo + ")."); });
   }
+  /* ---------------- Account security (sign-out, sessions, password) ---------------- */
+  function acctStatus(t) { var el = $("acctStatus"); if (el) el.textContent = t; }
+  function refreshAcctUI() {
+    var note = $("sessNote");
+    if (!ex.sync.token) { acctStatus("Not signed in to the sync server. Create an account or sign in above — your garden data is private to your account."); if (note) note.textContent = ""; return; }
+    api("/api/me").then(function (j) {
+      acctStatus("✓ Signed in as " + j.user.email + " (" + (j.user.role === "admin" ? "control center admin" : "household") + "). Only this account can access this garden on the server.");
+      return api("/api/sessions");
+    }).then(function (j) {
+      if (note && j && j.sessions) note.textContent = j.sessions.length + " active session(s) on your account.";
+    }).catch(function (e) { acctStatus("Signed-in check failed: " + e.message); });
+  }
+  function syncLogout() {
+    if (!ex.sync.token) { acctStatus("You are not signed in."); return; }
+    api("/api/logout", { method: "POST", body: "{}" }).catch(function () {}).then(function () {
+      ex.sync.token = ""; ex.sync.rev = 0; saveEx();
+      syncStatus("Signed out of the sync server on this device.");
+      acctStatus("Signed out ✓ This device no longer holds a session for your account.");
+      toast2("Signed out ✓");
+    });
+  }
+  function revokeOtherSessions() {
+    if (!ex.sync.token) { acctStatus("Sign in first."); return; }
+    api("/api/sessions/revoke-others", { method: "POST", body: "{}" }).then(function () {
+      acctStatus("✓ All your other devices are now signed out. This device stays signed in.");
+      toast2("Other devices signed out ✓");
+      refreshAcctUI();
+    }).catch(function (e) { acctStatus("Failed: " + e.message); });
+  }
+  function changePassword() {
+    if (!ex.sync.token) { acctStatus("Sign in first, then change your password."); return; }
+    var cur = $("acctCur").value, nw = $("acctNew").value;
+    if (!cur || nw.length < 8) { acctStatus("Enter your current password and a new password of 8+ characters."); return; }
+    api("/api/password/change", { method: "POST", body: JSON.stringify({ currentPassword: cur, newPassword: nw }) }).then(function () {
+      $("acctCur").value = ""; $("acctNew").value = "";
+      acctStatus("✓ Password changed.");
+      toast2("Password changed ✓");
+    }).catch(function (e) { acctStatus("Change failed: " + e.message); });
+  }
+  function requestReset() {
+    var email = (($("syncEmail").value || "")).trim();
+    if (!email) { acctStatus("Enter your account email above first, then tap Email me a reset link."); return; }
+    ex.sync.email = email; ex.sync.url = serverBase(); saveEx();
+    fetch(serverBase() + "/api/password-reset/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) { acctStatus(j.message || "If an account exists for that email, a single-use reset link is on its way (valid 1 hour). Check your inbox (and spam folder)."); })
+      .catch(function (e) { acctStatus("Reset request failed: " + e.message + " — is the server URL correct and online?"); });
+  }
+  function confirmReset() {
+    var token = ($("resetToken").value || "").trim(), nw = $("resetNew").value;
+    if (!token || nw.length < 8) { acctStatus("Paste the reset token from your email and choose a new password (8+ characters)."); return; }
+    fetch(serverBase() + "/api/password-reset/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: token, newPassword: nw }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Reset failed"); return j; }); })
+      .then(function () {
+        ex.sync.token = ""; ex.sync.rev = 0; saveEx();
+        $("resetToken").value = ""; $("resetNew").value = "";
+        acctStatus("✓ Password reset. All old sessions were signed out — sign in above with your new password.");
+        syncStatus("Password reset — sign in with the new password.");
+        toast2("Password reset ✓ Sign in now");
+        refreshAcctUI();
+      })
+      .catch(function (e) { acctStatus("Reset failed: " + e.message); });
+  }
   /* pull admin announcements whenever the app boots (if signed in) */
   function pullAnnouncements() {
     if (!ex.sync.token) return;
@@ -707,11 +790,109 @@
     });
   }
 
+  /* ---------------- Live admin control center ---------------- */
+  var adminWired = false;
+  function renderAdminLive() {
+    var tag = $("adminRoleTag");
+    if (!ex.sync.token) { if (tag) tag.textContent = "Control center — sign in at Tools for live data"; return; }
+    api("/api/admin/overview").then(function (j) {
+      if (tag) tag.textContent = "● Live control center (server database)";
+      var t = j.totals;
+      var tiles = [
+        { k: "Registered accounts", v: t.users, d: t.activeUsers + " active" },
+        { k: "Trees registered", v: t.trees, d: t.fruiting + " fruit-producing" },
+        { k: "Harvest recorded", v: t.kg + " kg", d: "Across all households" },
+        { k: "Announcements", v: t.announcements, d: "Published by admins" }
+      ];
+      $("adminTiles").innerHTML = tiles.map(function (x) { return '<div class="card flat"><div class="kicker">' + x.k + '</div><div class="bigNum">' + x.v + '</div><div class="sub">' + x.d + '</div></div>'; }).join("");
+      $("adminUsers").innerHTML = j.users.map(function (u) {
+        var acts = (u.status === "disabled"
+          ? '<button class="chip" type="button" data-admin-act="enable" data-uid="' + u.id + '">Enable</button>'
+          : '<button class="chip" type="button" data-admin-act="disable" data-uid="' + u.id + '">Disable</button>')
+          + ' <button class="chip" type="button" data-admin-act="reset" data-uid="' + u.id + '" data-email="' + esc(u.email) + '">Reset pw</button>'
+          + ' <button class="chip gold" type="button" data-admin-act="delete" data-uid="' + u.id + '" data-email="' + esc(u.email) + '">Delete</button>';
+        return '<tr><td><b>' + esc(u.name || u.email) + '</b><br><span class="sub">' + esc(u.email) + (u.role === "admin" ? " · <b>ADMIN</b>" : "") + '</span></td>'
+          + '<td>' + esc(u.household || "—") + '<br><span class="sub">' + esc(u.village || "") + '</span></td>'
+          + '<td>' + u.trees + '</td><td>' + u.fruiting + '</td>'
+          + '<td>' + (u.status === "disabled" ? '<span class="tag">disabled</span>' : '<span class="tag green">active</span>') + '<br><span class="sub">last login ' + (u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : "never") + '</span></td>'
+          + '<td style="white-space:nowrap">' + acts + '</td></tr>';
+      }).join("") || '<tr><td colspan="6">No accounts yet.</td></tr>';
+      return api("/api/admin/audit");
+    }).then(function (j) {
+      if (!j || !j.audit) return;
+      var card = $("auditCard");
+      if (!card) {
+        card = document.createElement("section");
+        card.className = "card mt"; card.id = "auditCard";
+        var usersCard = $("adminUsers") ? $("adminUsers").closest(".card") : null;
+        if (usersCard && usersCard.parentNode) usersCard.parentNode.insertBefore(card, usersCard.nextSibling);
+        else return;
+      }
+      card.innerHTML = '<h3 style="font-size:22px">Security & admin audit log</h3><div class="mt">'
+        + j.audit.slice(0, 25).map(function (a) {
+          return '<div class="kv"><span><b>' + esc(a.action) + "</b> <span class='sub'>" + esc(a.detail || a.target || "") + "</span></span><b>" + esc(new Date(a.at).toLocaleString()) + "</b></div>";
+        }).join("") + '</div><p class="small mt">Every login, password change/reset, disable, deletion and announcement is recorded here.</p>';
+    }).catch(function (e) {
+      if (tag) tag.textContent = "Admins only";
+      $("adminTiles").innerHTML = '<div class="card flat" style="grid-column:1/-1"><b>Control center is for BIBALE8 admins.</b><div class="sub" style="margin-top:6px">You are signed in as a household user (' + esc(e.message.includes("Admins only") ? "admin role required" : e.message) + '). To become admin, your email must be listed in the server’s ADMIN_EMAILS before you register.</div></div>';
+    });
+  }
+  function wireAdminActions() {
+    if (adminWired) return; adminWired = true;
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-admin-act]");
+      if (!b || !ex.sync.token) return;
+      var uid = b.dataset.uid, act = b.dataset.adminAct;
+      if (act === "disable" || act === "enable") {
+        api("/api/admin/users/" + uid + "/status", { method: "POST", body: JSON.stringify({ status: act === "disable" ? "disabled" : "active" }) })
+          .then(function () { toast2("Account " + (act === "disable" ? "disabled — sessions revoked" : "re-enabled") + " ✓"); renderAdminLive(); })
+          .catch(function (err) { toast2("Failed: " + err.message); });
+      } else if (act === "reset") {
+        api("/api/admin/users/" + uid + "/reset-password", { method: "POST", body: "{}" }).then(function (j) {
+          if (window.openSheet) openSheet('<div class="fabRow" style="justify-content:space-between"><h3>Temporary password</h3><button class="chip" type="button" onclick="closeSheet()">✕</button></div>'
+            + '<p class="sub">For <b>' + esc(b.dataset.email) + '</b>. Give this to the account owner securely (in person / phone call — never email). All their sessions were signed out; they should change it after signing in.</p>'
+            + '<div class="diagOut" style="font-size:20px;font-weight:800;text-align:center">' + esc(j.temporaryPassword || "") + '</div>');
+        }).catch(function (err) { toast2("Reset failed: " + err.message); });
+      } else if (act === "delete") {
+        if (!b.dataset.armed) {
+          b.dataset.armed = "1"; b.textContent = "Confirm delete?";
+          setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = "Delete"; } }, 3500);
+          return;
+        }
+        api("/api/admin/users/" + uid, { method: "DELETE" }).then(function () { toast2("Account deleted ✓"); renderAdminLive(); })
+          .catch(function (err) { toast2("Delete failed: " + err.message); });
+      }
+    });
+    /* publish announcements through the server when signed in */
+    document.addEventListener("submit", function (e) {
+      if (!e.target || e.target.id !== "announceForm" || !ex.sync.token) return;
+      e.preventDefault(); e.stopPropagation();
+      var title = $("annTitle").value.trim(), body = $("annBody").value.trim();
+      if (!title || !body) return;
+      api("/api/announcements", { method: "POST", body: JSON.stringify({ title: title, body: body }) }).then(function (j) {
+        $("annTitle").value = ""; $("annBody").value = "";
+        if (window.state && j.announcement) { state.announcements.unshift(j.announcement); save(); if (window.renderAnnouncements) renderAnnouncements(); }
+        toast2("Published to all households ✓");
+        renderAdminLive();
+      }).catch(function (err) { toast2("Publish failed: " + err.message); });
+    }, true);
+  }
+
   /* ---------------- Boot ---------------- */
   function boot() {
     var sheet = $("sheet");
     if (sheet) sheetObs.observe(sheet, { childList: true, subtree: true });
     buildToolsView();
+    wireAdminActions();
+    /* password-reset email links land as #reset=<token> — prefill the form */
+    try {
+      var rt = sessionStorage.getItem("bibale8_reset") || "";
+      if (rt && $("resetToken")) {
+        $("resetToken").value = rt;
+        acctStatus("Reset link detected — choose a new password below and tap “Reset password with token”.");
+        if (window.show) show("tools");
+      }
+    } catch (e) {}
     pullAnnouncements();
     if (ex.gh && ex.gh.token && ex.gh.repo) {
       ghGetJson(ex.gh.repo, "announcements.json").then(function (ann) {
@@ -733,7 +914,7 @@
     var hash = (location.hash || "").replace("#", "");
     if (window.show) {
       var origShow = window.show;
-      window.show = function (id) { origShow(id); if (id === "tools") setTimeout(initMap, 80); };
+      window.show = function (id) { origShow(id); if (id === "tools") setTimeout(initMap, 80); if (id === "admin") setTimeout(renderAdminLive, 60); };
     }
     if (hash === "tools" && window.show) show("tools");
     if (window.show) { /* re-apply current view so Tools button state is right */ show(hash && VIEWS.indexOf(hash) >= 0 ? hash : "home"); }

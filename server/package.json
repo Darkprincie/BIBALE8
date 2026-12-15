@@ -1,0 +1,15 @@
+{
+  "name": "bibale8-server",
+  "version": "3.0.0",
+  "description": "BIBALE8 sync server with SQLite database, per-owner accounts, email password reset and admin control center.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-api.js"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "nodemailer": "^7.0.0"
+  }
+}

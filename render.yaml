@@ -13,5 +13,19 @@ services:
     envVars:
       - key: PORT
         value: "8787"
+      - key: BIBALE8_DB
+        value: "/data/bibale8.db"
       - key: ADMIN_EMAILS
+        sync: false
+      # Password-reset emails (optional but recommended): set SMTP_HOST,
+      # SMTP_USER, SMTP_PASS, SMTP_FROM, PUBLIC_URL on Render after deploy.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: PUBLIC_URL
         sync: false

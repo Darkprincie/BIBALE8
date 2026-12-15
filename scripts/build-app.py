@@ -24,6 +24,12 @@ new_toggle = 'VIEWS.forEach(function(v){var el=$("view-"+v); if(el) el.classList
 assert old_toggle in body, "show() toggle line not found — v1 core changed?"
 body = body.replace(old_toggle, new_toggle)
 
+# Preserve password-reset tokens (#reset=...) before v1 routing rewrites the hash.
+old_show = 'show(location.hash.replace("#","")||"home")'
+new_show = '(function(){try{if(location.hash.indexOf("#reset=")===0)sessionStorage.setItem("bibale8_reset",location.hash.slice(7))}catch(e){}})(),show(location.hash.replace("#","")||"home")'
+assert old_show in body, "hash-routing call not found — v1 core changed?"
+body = body.replace(old_show, new_show)
+
 head_extra = """<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
