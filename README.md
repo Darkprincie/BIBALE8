@@ -114,3 +114,9 @@ adjust to your village market prices.
 - ✅ GitHub Pages live at https://darkprincie.github.io/BIBALE8/ — install on iPhone via Safari → Share → Add to Home Screen.
 - ✅ iOS unsigned IPA built (`.github/workflows/ios.yml`: workspace build + `SWIFT_ENABLE_EXPLICIT_MODULES=NO` + Xcode 16 preference fixes the Capacitor 6/Xcode 26 module issue) — downloaded to `dist/ios/BIBALE8-unsigned.ipa`. The IPA is **unsigned**: install it by signing it with your free Apple ID via Xcode, AltStore or Sideloadly, or simply use the GitHub Pages PWA install above (no signing needed).
 - Desktop builds are unsigned: Windows SmartScreen → "More info → Run anyway"; macOS right-click → Open on first launch.
+
+## Public sync server
+The sync server (`server/server.js`) is live-ready anywhere Node runs:
+- **Permanent (recommended):** render.com → New → Blueprint → this repo. `render.yaml` + `Dockerfile` are included; set `ADMIN_EMAILS` to your email, Apply, and you get an `https://…onrender.com` URL (free tier sleeps when idle; attach a persistent disk at `/data` for keeps).
+- **Instant from your own computer:** `node server/server.js` then `cloudflared tunnel --url http://127.0.0.1:8787` prints a public `https://….trycloudflare.com` URL while that computer stays on.
+Paste whichever URL into the app under **Tools → Backup & sync → Server URL**, create your account, then Sync now on phone/desktop/browser.

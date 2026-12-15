@@ -1,0 +1,17 @@
+# Render Blueprint — deploy BIBALE8 publicly in ~2 minutes:
+# 1) render.com -> New -> Blueprint -> pick this repo (Darkprincie/BIBALE8)
+# 2) Set env ADMIN_EMAILS to your email (comma-separated for several admins)
+# 3) Apply. You get https://bibale8.onrender.com (or similar) with HTTPS.
+# Free plan: spins down when idle (first sync after idle takes ~30s) and the
+# disk is ephemeral unless you add a paid persistent disk mounted at /data.
+services:
+  - type: web
+    name: bibale8
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8787"
+      - key: ADMIN_EMAILS
+        sync: false
