@@ -112,5 +112,5 @@ adjust to your village market prices.
 ## Build status (GitHub Actions, repo Darkprincie/BIBALE8)
 - ✅ Android APK, Windows Setup.exe + portable zip, macOS dmg (Intel + Apple Silicon) + zips, Linux AppImage + deb — built by `.github/workflows/release.yml` and downloaded into `dist/` (see `dist/windows`, `dist/macos`, `dist/linux-ci`).
 - ✅ GitHub Pages live at https://darkprincie.github.io/BIBALE8/ — install on iPhone via Safari → Share → Add to Home Screen.
-- ⚠️ iOS unsigned-IPA job currently fails: Capacitor 6 modules don't resolve under Xcode 26 on the macOS runners. The PWA install above is the supported iPhone route until the Capacitor/Xcode upgrade.
+- ✅ iOS unsigned IPA built (`.github/workflows/ios.yml`: workspace build + `SWIFT_ENABLE_EXPLICIT_MODULES=NO` + Xcode 16 preference fixes the Capacitor 6/Xcode 26 module issue) — downloaded to `dist/ios/BIBALE8-unsigned.ipa`. The IPA is **unsigned**: install it by signing it with your free Apple ID via Xcode, AltStore or Sideloadly, or simply use the GitHub Pages PWA install above (no signing needed).
 - Desktop builds are unsigned: Windows SmartScreen → "More info → Run anyway"; macOS right-click → Open on first launch.
