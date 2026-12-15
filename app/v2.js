@@ -79,7 +79,15 @@
       + '<div class="fabRow mt"><button class="btn sm" id="syncRegisterBtn" type="button">Create sync account</button>'
       + '<button class="btn ghost sm" id="syncLoginBtn" type="button">Sign in</button>'
       + '<button class="btn leaf sm" id="syncNowBtn" type="button">⇅ Sync now</button></div>'
-      + '<p class="small mt" id="syncStatus"></p></section>';
+      + '<p class="small mt" id="syncStatus"></p>'
+      + '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'
+      + '<p class="sub"><b>GitHub-only sync (no server needed):</b> sync through a private GitHub repository you own. Create a private repo (e.g. <code>bibale8-data</code>), make a fine-grained token limited to that repo with Contents read/write, and paste both below. Your garden is stored as a file in that repo — the token never leaves this device.</p>'
+      + '<div class="formRow"><div class="field"><label for="ghRepo">GitHub repo (owner/name)</label><input id="ghRepo" placeholder="Darkprincie/bibale8-data"></div>'
+      + '<div class="field"><label for="ghEmail">Sync email (your file name)</label><input id="ghEmail" type="email" placeholder="you@example.com"></div></div>'
+      + '<div class="field"><label for="ghToken">Fine-grained token (Contents: read/write on that repo only)</label><input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_…"></div>'
+      + '<div class="fabRow mt"><button class="btn ghost sm" id="ghConnectBtn" type="button">Connect GitHub storage</button>'
+      + '<button class="btn leaf sm" id="ghSyncBtn" type="button">⇅ Sync via GitHub</button></div>'
+      + '<p class="small mt" id="ghStatus"></p></section>';
     var footer = document.querySelector("footer");
     footer.parentNode.insertBefore(main, footer);
 
@@ -144,6 +152,13 @@
     $("syncNowBtn").addEventListener("click", syncNow);
     if (ex.sync.url) $("syncUrl").value = ex.sync.url;
     if (ex.sync.email) $("syncEmail").value = ex.sync.email;
+    ex.gh = ex.gh || { repo: "", token: "", email: "", rev: 0 };
+    if (ex.gh.repo) $("ghRepo").value = ex.gh.repo;
+    if (ex.gh.email) $("ghEmail").value = ex.gh.email;
+    if (ex.gh.token) $("ghToken").value = ex.gh.token;
+    $("ghConnectBtn").addEventListener("click", ghConnect);
+    $("ghSyncBtn").addEventListener("click", ghSyncNow);
+    ghStatus(ex.gh.token ? "GitHub storage connected — tap “Sync via GitHub”." : "Not connected yet.");
     syncStatus(ex.sync.token ? "Signed in — tap “Sync now”." : "Not signed in to a sync server yet.");
     updateNotifLabel();
   }
@@ -551,6 +566,115 @@
       toast2("Synced with server ✓");
     }).catch(function (e) { syncStatus("Sync failed: " + e.message); });
   }
+  /* ---------------- GitHub-only sync (Contents API, no server) ----------------
+     Stores this household's garden document as households/<email-slug>.json
+     in a private repo the user owns, using a fine-grained Contents token
+     that lives only on this device. Admin announcements live in
+     announcements.json in the same repo (admin edits it on github.com). */
+  function ghStatus(t) { var el = $("ghStatus"); if (el) el.textContent = t; }
+  function b64enc(s) { return btoa(unescape(encodeURIComponent(s))); }
+  function b64dec(s) { return decodeURIComponent(escape(atob(String(s).replace(/\n/g, "")))); }
+  function ghCfg() {
+    ex.gh = ex.gh || {};
+    return {
+      repo: (($("ghRepo") && $("ghRepo").value) || ex.gh.repo || "").trim(),
+      token: (($("ghToken") && $("ghToken").value) || ex.gh.token || "").trim(),
+      email: ((($("ghEmail") && $("ghEmail").value) || ex.gh.email || "")).trim().toLowerCase()
+    };
+  }
+  function ghApi(repo, path, opts) {
+    opts = opts || {};
+    var headers = { "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
+    var cfg = ghCfg();
+    if (cfg.token) headers.Authorization = "Bearer " + cfg.token;
+    return fetch("https://api.github.com/repos/" + repo + "/contents/" + path, Object.assign({ headers: headers }, opts))
+      .then(function (r) {
+        return r.text().then(function (txt) {
+          var j = {}; try { j = JSON.parse(txt); } catch (e) {}
+          if (!r.ok) { var err = new Error(j.message || ("GitHub " + r.status)); err.status = r.status; throw err; }
+          return j;
+        });
+      });
+  }
+  function ghConnect() {
+    var cfg = ghCfg();
+    if (!cfg.repo || cfg.repo.indexOf("/") < 0) { ghStatus("Enter the repo as owner/name, e.g. Darkprincie/bibale8-data."); return; }
+    if (!cfg.token) { ghStatus("Paste your fine-grained token first (Contents read/write on that repo only)."); return; }
+    if (!cfg.email) { ghStatus("Enter your sync email — it names your data file in the repo."); return; }
+    ex.gh = { repo: cfg.repo, token: cfg.token, email: cfg.email, rev: ex.gh.rev || 0 }; saveEx();
+    ghApi(cfg.repo, "", {}).catch(function () { return null; }).then(function () {
+      return fetch("https://api.github.com/user", { headers: { Authorization: "Bearer " + cfg.token, Accept: "application/vnd.github+json" } })
+        .then(function (r) { return r.json(); });
+    }).then(function (me) {
+      var owner = cfg.repo.split("/")[0];
+      if (me && me.login && me.login.toLowerCase() !== owner.toLowerCase()) {
+        ghStatus("Connected, but token user is “" + me.login + "” while repo owner is “" + owner + "” — fine-grained tokens can only access repos owned by their user/org, so double-check the repo slug.");
+        return;
+      }
+      ghStatus("✓ Connected to " + cfg.repo + " — tap “Sync via GitHub”.");
+      toast2("GitHub storage connected ✓");
+    }).catch(function (e) { ghStatus("Connect failed: " + e.message + " (check repo exists, token not expired, Contents permission granted)."); });
+  }
+  function ghFileFor(email) { return "households/" + email.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".json"; }
+  function ghGetJson(repo, path) {
+    return ghApi(repo, path, { method: "GET" }).then(function (j) {
+      return { sha: j.sha, data: JSON.parse(b64dec(j.content)) };
+    }).catch(function (e) {
+      if (e.status === 404) return null;
+      throw e;
+    });
+  }
+  function ghPutJson(repo, path, data, message) {
+    return ghGetJson(repo, path).then(function (existing) {
+      var body = { message: message, content: b64enc(JSON.stringify(data, null, 2)), branch: "main" };
+      if (existing) body.sha = existing.sha;
+      return ghApi(repo, path, { method: "PUT", body: JSON.stringify(body) });
+    });
+  }
+  function ghSyncNow() {
+    var cfg = ghCfg();
+    if (!cfg.token || !cfg.repo || !cfg.email) { ghStatus("Connect GitHub storage first (repo, token and email above)."); return; }
+    ex.gh = { repo: cfg.repo, token: cfg.token, email: cfg.email, rev: ex.gh.rev || 0 }; saveEx();
+    var path = ghFileFor(cfg.email);
+    ghStatus("Syncing via GitHub…");
+    var remote = null;
+    ghGetJson(cfg.repo, path).then(function (r) {
+      remote = r;
+      var localDoc = { trees: state.trees, harvests: state.harvests, posts: state.posts, tasks: state.tasks, announcements: state.announcements, user: state.user };
+      if (remote && remote.data && remote.data.doc && remote.data.rev !== (ex.gh.rev || 0)) {
+        function union(remoteArr, localArr, keyFn) {
+          var seen = {}, out = [];
+          (remoteArr || []).forEach(function (x) { seen[keyFn(x)] = 1; out.push(x); });
+          (localArr || []).forEach(function (x) { if (!seen[keyFn(x)]) out.push(x); });
+          return out;
+        }
+        var rd = remote.data.doc;
+        state.trees = union(rd.trees, localDoc.trees, function (x) { return x.id; });
+        state.harvests = union(rd.harvests, localDoc.harvests, function (x) { return x.tree + "|" + x.date + "|" + x.kg; });
+        state.posts = union(rd.posts, localDoc.posts, function (x) { return x.who + "|" + x.date + "|" + x.text; });
+        state.tasks = union(rd.tasks, localDoc.tasks, function (x) { return x.id || (x.title + "|" + x.when); });
+        state.announcements = union(rd.announcements, localDoc.announcements, function (x) { return x.title + "|" + x.date; });
+        state.user = rd.user || state.user;
+        if (window.save) save(); if (window.renderAll) renderAll(); renderDue();
+        localDoc = { trees: state.trees, harvests: state.harvests, posts: state.posts, tasks: state.tasks, announcements: state.announcements, user: state.user };
+      }
+      var newRev = ((remote && remote.data && remote.data.rev) || ex.gh.rev || 0) + 1;
+      return ghPutJson(cfg.repo, path, { rev: newRev, updatedAt: new Date().toISOString(), doc: localDoc }, "BIBALE8 sync " + cfg.email + " rev " + newRev)
+        .then(function () { ex.gh.rev = newRev; saveEx(); return newRev; });
+    }).then(function (newRev) {
+      /* also pull shared announcements.json (admin-managed on github.com) */
+      return ghGetJson(cfg.repo, "announcements.json").catch(function () { return null; }).then(function (ann) {
+        if (ann && ann.data && ann.data.announcements) {
+          ann.data.announcements.forEach(function (a) {
+            if (!state.announcements.some(function (b) { return b.title === a.title && b.date === a.date; })) state.announcements.unshift(a);
+          });
+          if (window.save) save(); if (window.renderAll) renderAll();
+        }
+        ghStatus("✓ Synced via GitHub · revision " + newRev + " · " + new Date().toLocaleTimeString());
+        toast2("Synced via GitHub ✓");
+      });
+    }).catch(function (e) { ghStatus("GitHub sync failed: " + e.message + " (token needs Contents read/write on " + cfg.repo + ")."); });
+  }
   /* pull admin announcements whenever the app boots (if signed in) */
   function pullAnnouncements() {
     if (!ex.sync.token) return;
@@ -589,6 +713,17 @@
     if (sheet) sheetObs.observe(sheet, { childList: true, subtree: true });
     buildToolsView();
     pullAnnouncements();
+    if (ex.gh && ex.gh.token && ex.gh.repo) {
+      ghGetJson(ex.gh.repo, "announcements.json").then(function (ann) {
+        if (ann && ann.data && ann.data.announcements && window.state) {
+          var added = false;
+          ann.data.announcements.forEach(function (a) {
+            if (!state.announcements.some(function (b) { return b.title === a.title && b.date === a.date; })) { state.announcements.unshift(a); added = true; }
+          });
+          if (added && window.save) { save(); if (window.renderAll) renderAll(); }
+        }
+      }).catch(function () {});
+    }
     checkReminders(false);
     /* keep due list + map fresh after core renders */
     var origRender = window.renderAll;
