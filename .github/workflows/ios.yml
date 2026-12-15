@@ -1,0 +1,57 @@
+# BIBALE8 iOS-only build (unsigned IPA).
+# The main release workflow's iOS job failed under Xcode 26 with Capacitor 6
+# ("unable to resolve module dependency: Capacitor" — explicit-module builds +
+# building the .xcodeproj instead of the CocoaPods workspace). This workflow
+# applies the targeted fixes: prefer an Xcode 16 toolchain when the runner has
+# one, build the .xcworkspace, pod install explicitly, and disable explicit
+# modules for this build.
+name: Build BIBALE8 iOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios-unsigned:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Show toolchains and prefer Xcode 16 when available
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          xcodebuild -version || true
+          PICK=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$PICK" ]; then
+            echo "Selecting $PICK"
+            sudo xcode-select -s "$PICK/Contents/Developer"
+          fi
+          xcodebuild -version
+      - name: Install dependencies
+        run: npm install
+      - name: Add iOS platform
+        run: npx cap add ios
+      - name: Sync web app
+        run: npx cap sync ios
+      - name: Pod install (Capacitor modules)
+        working-directory: ios/App
+        run: |
+          if command -v pod >/dev/null 2>&1; then pod install; else echo "CocoaPods not found — cap sync may have handled it"; fi
+          ls -la
+      - name: Build unsigned IPA (workspace + explicit modules off)
+        working-directory: ios/App
+        run: |
+          if [ -f App.xcworkspace/contents.xcworkspacedata ]; then
+            echo "Building with workspace"
+            xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO -derivedDataPath build build
+          else
+            echo "Building with project"
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO -derivedDataPath build build
+          fi
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r BIBALE8-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIBALE8-iOS-unsigned
+          path: ios/App/BIBALE8-unsigned.ipa
